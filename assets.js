@@ -36,7 +36,7 @@
       const [a,b]=positions[n%positions.length];
       state.extras=[...state.extras,{id,model,a,b}]; selected=id;
     }
-    shoot=false;draw();setOpen(false);
+    shoot=false;draw();
   }
   // Integration point for a real pose tracker. No camera motion is simulated here.
   // Tracker dispatches an event only after identifying which physical block moved.
@@ -46,9 +46,9 @@
     const existing=state.extras.find(o=>o.id===id);
     if(existing)state.extras=state.extras.map(o=>o.id===id?{...o,model:pendingModel}:o);
     else state.extras=[...state.extras,{id,model:pendingModel,a:Number.isFinite(a)?a:440,b:Number.isFinite(b)?b:335}];
-    selected=id;physicalMode=false;pendingModel=null;shoot=false;draw();setOpen(false);
+    selected=id;physicalMode=false;pendingModel=null;shoot=false;draw();
   });
-  const palette={rocket:'moon',car:'sea',sub:'sea',dino:'forest'};
+  const palette={rocket:'moon',astronaut:'moon',satellite:'moon',rover:'moon',planet:'moon',car:'sea',sub:'sea',dino:'forest'};
   function thumbnail(m,t=0){return svg(320,250,MODELS[m][1](160,223,.85,t),palette[m]||'moon')}
   function makeGrid(){
     const grid=q('models'), term=query.trim().toLowerCase();
@@ -72,7 +72,7 @@
     content.innerHTML='<input id="assetSearch" type="search" aria-label="搜索模型" placeholder="搜索模型…"><div class="asset-library"><div id="assetCategories"></div><div id="models"></div></div>';
     const search=q('assetSearch');search.value=query;search.oninput=()=>{query=search.value;makeGrid()};
     const filters=q('assetCategories');
-    categories.forEach(c=>{const b=document.createElement('button');b.textContent=c;b.classList.toggle('on',c===category);b.onclick=()=>{category=c;filters.querySelectorAll('button').forEach(el=>el.classList.toggle('on',el===b));makeGrid()};filters.append(b)});
+    categories.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<span class="category-icon">'+ic(['cube','rocket','dino','cube','leaf','cube','moon'][i])+'</span><span>'+c+'</span>';b.classList.toggle('on',c===category);b.onclick=()=>{category=c;filters.querySelectorAll('button').forEach(el=>el.classList.toggle('on',el===b));makeGrid()};filters.append(b)});
     makeGrid();
   }
   function addFile(name,url){files.push({name,url});tab=1;render()}
@@ -114,5 +114,5 @@
     updateContext();
   }
   window.addEventListener('pagehide',()=>fileUrls.forEach(URL.revokeObjectURL));
-  render();
+  setOpen(true);
 })();

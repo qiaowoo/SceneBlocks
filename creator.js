@@ -3,7 +3,7 @@
   const mic = '<svg class="ic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>';
   const sparkle = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2zM20 2v4M18 4h4"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `
-    <div class="g create-tools"><button class="voice-toggle" id="openVoice" title="语音输入" aria-label="语音输入">${mic}</button><button class="create-video" id="openCreator">${sparkle} AI 生成视频</button></div>
+    <div class="g create-tools"><button class="voice-toggle" id="openVoice" title="语音输入" aria-label="语音输入">${mic}</button><button class="create-video" id="openCreator">${sparkle} 生成 AI 视频</button></div>
     <dialog id="creator" aria-labelledby="creatorTitle">
       <div class="creator-head"><h2 id="creatorTitle">AI 视频创作</h2><button id="closeCreator" aria-label="关闭">✕</button></div>
       <label class="creator-label" for="creatorReferences">参考分镜 <span id="referenceCount"></span></label>
