@@ -33,3 +33,28 @@
 .asset-file a{color:#197cff;text-decoration:none;white-space:nowrap}
 #assetPrompt{min-height:92px;resize:vertical}
 @media(max-width:850px){#assetLauncher{left:12px;top:116px}#assetDrawer{left:76px;top:116px;max-width:calc(100vw - 90px);max-height:calc(100vh - 210px)}}
+/* Narrow dock: the vertical category rail and model list stay outside the stage. */
+#assetDrawer{width:244px;left:88px;padding:12px;gap:9px;max-height:calc(100vh - 220px)}
+#assetTabs button{font-size:11px;padding:8px 2px}
+#assetContext{font-size:11px;padding:7px 8px}
+.asset-library{display:grid;grid-template-columns:77px minmax(0,1fr);gap:8px;align-items:start}
+#assetCategories{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+#assetCategories button{justify-content:flex-start;white-space:normal;text-align:left;border-radius:10px;padding:9px 7px;font-size:11px}
+#models{grid-template-columns:minmax(0,1fr);gap:7px}
+#models button.asset-card{padding:5px;gap:2px}
+.asset-thumb{aspect-ratio:1.5}
+body.assets-open #stage{left:348px;transition:left .22s ease}
+body.assets-open #stage.lens{left:348px;right:10%}
+@media(max-width:850px){
+  #assetDrawer{left:65px;width:212px;max-width:calc(100vw - 78px);max-height:calc(100vh - 230px)}
+  .asset-library{grid-template-columns:70px minmax(0,1fr);gap:6px}
+  body.assets-open #stage,body.assets-open #stage.lens{left:285px;right:0}
+}
+@media(max-width:560px){
+  #assetDrawer{left:64px;top:116px;width:176px;padding:8px;gap:7px}
+  #assetTabs{gap:2px;padding:2px}
+  #assetTabs button{font-size:10px;white-space:normal}
+  .asset-library{grid-template-columns:61px minmax(0,1fr);gap:4px}
+  #assetCategories button{font-size:10px;padding:7px 3px}
+  body.assets-open #stage,body.assets-open #stage.lens{left:246px;right:0}
+}

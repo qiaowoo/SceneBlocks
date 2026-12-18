@@ -7,7 +7,7 @@
   const fileUrls=[];
   const context=q('assetContext');
   function setOpen(open){
-    drawer.hidden=!open; launcher.classList.toggle('on',open);
+    drawer.hidden=!open; document.body.classList.toggle('assets-open',open); launcher.classList.toggle('on',open);
     launcher.setAttribute('aria-expanded',String(open));
     if(open)render();
   }
@@ -69,7 +69,7 @@
     updateContext();
   }
   function renderBuiltins(){
-    content.innerHTML='<input id="assetSearch" type="search" aria-label="搜索模型" placeholder="搜索模型…"><div id="assetCategories"></div><div id="models"></div>';
+    content.innerHTML='<input id="assetSearch" type="search" aria-label="搜索模型" placeholder="搜索模型…"><div class="asset-library"><div id="assetCategories"></div><div id="models"></div></div>';
     const search=q('assetSearch');search.value=query;search.oninput=()=>{query=search.value;makeGrid()};
     const filters=q('assetCategories');
     categories.forEach(c=>{const b=document.createElement('button');b.textContent=c;b.classList.toggle('on',c===category);b.onclick=()=>{category=c;filters.querySelectorAll('button').forEach(el=>el.classList.toggle('on',el===b));makeGrid()};filters.append(b)});
