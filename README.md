@@ -1,37 +1,19 @@
 # SceneBlocks
 
-#### 介绍
-面向零三维基础创作者的 AI 视频创作工作台
+SceneBlocks 是一款面向零三维基础创作者的 AI 视频创作工作台。通过实体积木与虚拟场景的实时映射，用户可以直观地控制模型、相机和灯光，并借助 AI 生成视频，保持多镜头之间的场景一致性。
 
-#### 软件架构
-软件架构说明
+## 核心特性
 
+- **实体积木与虚拟场景实时映射**：零三维建模门槛，直观搭建与调整场景布局。
+- **可视化场景控制**：通过实体交互直接控制模型、相机机位与灯光参数。
+- **多镜头一致的 AI 视频生成**：结合虚拟场景引导 AI 生成视频，保持跨镜头场景一致性。
 
-#### 安装教程
+## 目录结构
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+- `README.md`：项目介绍与使用说明
+- `cover.jpg`：项目主视觉封面（待补充）
+- `deck.pdf`：路演展示文稿（待归档）
 
-#### 使用说明
+## 运行步骤
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
-
-#### 参与贡献
-
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
-
-
-#### 特技
-
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+待补充。
