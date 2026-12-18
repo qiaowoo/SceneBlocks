@@ -1,0 +1,26 @@
+#monitor{cursor:default;z-index:2;gap:6px!important}
+#monitor:hover{color:inherit}
+#monitor .camera-screen{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#202938;border-radius:15px;overflow:hidden;padding:0;color:#fff}
+#monitor .camera-screen video{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;display:none}
+#monitor .camera-screen.active video{display:block}
+#monitor .camera-screen .camera-placeholder{display:grid;place-items:center;text-align:center;gap:9px;padding:10px;color:#e3eaf4;font-size:12px;position:relative;z-index:1}
+#monitor .camera-screen.active .camera-placeholder{display:none}
+#monitor .camera-placeholder .ic{width:30px;height:30px;color:#8fa4be}
+#monitor .camera-placeholder button{background:#ffffff22;color:white;padding:7px 11px;font-size:12px;border-radius:10px}
+#monitor .camera-placeholder button:hover{background:#ffffff44}
+#monitor .camera-label{display:flex;align-items:center;gap:5px;padding:2px 4px}
+#monitor .camera-label strong{flex:1;white-space:nowrap;font-size:12px}
+#monitor .camera-label button{padding:5px 8px;font-size:11px;background:#eef2f8;display:none}
+#monitor .camera-label button.visible{display:inline-flex}
+#monitor .camera-state{width:7px;height:7px;border-radius:50%;background:#a6afbe;flex:none}
+#monitor .camera-state.connected{background:#2ecf6b;box-shadow:0 0 0 3px #2ecf6b28}
+#monitor .camera-error{font-size:11px;line-height:1.4;color:#696f84;padding:0 5px;white-space:normal}
+#viewControls{top:92px;left:50%;transform:translateX(-50%);padding:5px;z-index:2;gap:4px;font-size:12px;white-space:nowrap}
+#viewControls button{font-size:12px;padding:8px 12px;border-radius:12px}
+#viewControls .view-caption{color:#64748a;padding:0 6px}
+#viewControls .view-adjust{display:flex;gap:0;border-left:1px solid #d9e0ec;padding-left:4px}
+#viewControls .view-adjust button{padding:8px}
+#viewControls .view-adjust .ic{width:17px;height:17px}
+#stage.lens{inset:20% 15% 20%;cursor:grab}
+#stage.lens svg{border-radius:22px;filter:drop-shadow(0 12px 16px #25374d23)}
+@media(max-width:850px){#viewControls{top:116px;left:50%;max-width:59vw;overflow-x:auto;scrollbar-width:none}#viewControls .view-caption{display:none}#viewControls button{padding:6px 9px;font-size:11px}#monitor{top:176px;width:35%}#stage.lens{inset:38% 4% 20%}}

@@ -36,10 +36,11 @@ dialog button{background:#eef3fa}
 .hide{opacity:0;pointer-events:none}
 @media(max-width:850px){header{top:12px;left:12px}nav{top:64px;font-size:12px}nav button{padding:7px 9px}nav .ic{display:none}#monitor{top:116px;right:12px;width:37%;font-size:11px}#back{top:12px;right:12px}aside{top:116px;left:12px;bottom:auto}aside button{padding:7px}aside .ic{width:20px;height:20px}footer{bottom:12px;gap:8px!important;padding:8px!important}#strip{max-width:40vw}#play{padding:11px 14px;font-size:12px}#stage{inset:28% 0 15%}#hint{bottom:16%}}
 </style>
+<link rel="stylesheet" href="creator.css">
 <div id="stage"></div>
 <header class="g"><i></i>SceneBlocks</header>
 <nav class="g"></nav>
-<button class="g" id="monitor" title="全屏查看相机画面"></button>
+<section class="g" id="monitor" aria-label="Real camera"></section>
 <button class="g hide" id="back"></button>
 <aside class="g"><span><span class="live"></span>模拟积木 2/2</span><div><button id="kChar"></button><button id="kCam" title="移动相机"></button></div></aside>
 <div id="hint"></div>
@@ -80,8 +81,7 @@ function preview(s){let d=Math.hypot(s.x-s.a,s.y-s.b),t=(s.a-s.x)/d||0,k=key(s);
 function draw(){let {x,y,a,b,scene}=state,k=key(state),th=T[k],[name,fn,icon]=CHAR[scene]
 document.body.style.setProperty('--bg',th.bg);document.body.style.setProperty('--dot',th.dot)
 stage.innerHTML=shoot?preview(state):svg(1000,560,`<rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 53)" fill="${th.plat}" style="filter:drop-shadow(0 16px 15px #58608744)"/><rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 22)" fill="url(#white)" stroke="#ffffff99" stroke-width="3"/>${[[355,201,33],[713,278,22],[421,341,27],[616,364,60]].map(([u,v,r])=>prop(scene,k,u,v,r)).join('')}<path d="M${x} ${y-28}L${a} ${b-158}V${b}Z" stroke="#50adff" fill="#54baff20"/>${fn(a,b,.83,0)}<ellipse cx="${x}" cy="${y}" rx="50" ry="20" fill="#43cfff35" stroke="#fff" stroke-width="4" style="filter:drop-shadow(0 0 7px cyan)"/><g transform="translate(${x} ${y-33}) scale(${x>a?-.8:.8} .8)" fill="url(#blue)"><path d="M-22 0L-37 35M0 0V44M18 0L30 35" stroke="#2085ed" stroke-width="9" stroke-linecap="round"/><rect x="-38" y="-48" width="72" height="55" rx="14"/><path d="M29 -32L56 -45V-3L29 -16Z"/><circle cx="-21" cy="-59" r="17"/><circle cx="15" cy="-59" r="17"/></g><g transform="translate(${cam?x:a} ${cam?y-125:b-217})"><rect x="-46" y="-17" width="92" height="30" rx="15" fill="#2586ff"/><text text-anchor="middle" y="3" fill="white" font-size="14" font-family="system-ui">${drag?'移动中':cam?'相机 01':name}</text></g>`,k)
-mon.classList.toggle('hide',shoot);$('#back').classList.toggle('hide',!shoot)
-mon.innerHTML=preview(state)+`<div>${ic('cam')}<span>相机 01 · ${SCENES.find(e=>e[0]==k)[1]}</span>${ic('expand')}</div>`
+$('#back').classList.add('hide')
 $('#kChar').innerHTML=ic(icon);$('#kChar').title='移动'+name
 $('#hint').textContent=shoot?'按空格拍摄 · 点「返回编辑」继续摆放':'拖动画布移动'+(cam?'相机':name)+'　·　按空格拍摄'
 nav.querySelectorAll('button').forEach(e=>e.classList.toggle('on',e.dataset.k==k));$('#kChar').classList.toggle('on',!cam);$('#kCam').classList.toggle('on',cam)}
@@ -90,7 +90,7 @@ nav.innerHTML=SCENES.map(([k,n,i])=>`<button data-k="${k}">${ic(i)}${n}</button>
 nav.querySelectorAll('button').forEach(e=>e.onclick=()=>{let k=e.dataset.k;if(k=='white')state.white=true;else{state.scene=k;state.white=false}shoot=false;draw();fade()})
 $('#kCam').innerHTML=ic('cam');$('#back').innerHTML=ic('back')+'返回编辑';$('#play').innerHTML=ic('play')+'分镜回放'
 $('#kChar').onclick=()=>{cam=false;shoot=false;draw()};$('#kCam').onclick=()=>{cam=true;shoot=false;draw()}
-mon.onclick=()=>{shoot=true;draw();fade()};$('#back').onclick=()=>{shoot=false;draw();fade()}
+$('#back').onclick=()=>{shoot=false;draw();fade()}
 function move(e){if(!drag)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223);state[cam?'x':'a']=482+u/f;state[cam?'y':'b']=Math.max(cam?145:236,270+v/f);draw()}
 stage.onpointerdown=e=>{if(shoot)return;stage.setPointerCapture(e.pointerId);drag=true;move(e)}
 stage.onpointermove=move;stage.onlostpointercapture=()=>{drag=false;draw()}
@@ -101,4 +101,7 @@ pop.onclose=()=>clearInterval(timer)
 $('#snap').onclick=()=>{shots.push({...state});list();strip.scrollLeft=strip.scrollWidth;stage.animate([{opacity:.15},{opacity:1}],300)}
 document.onkeydown=e=>{if(e.code=='Space'&&!pop.open){e.preventDefault();if(!e.repeat)$('#snap').click()}}
 draw();list()
-</script></html>
+</script>
+<link rel="stylesheet" href="viewport.css">
+<script src="viewport.js"></script>
+<script src="creator.js"></script></html>
