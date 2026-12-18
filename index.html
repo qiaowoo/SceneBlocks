@@ -43,7 +43,7 @@ dialog button{background:#eef3fa}
 <nav class="g"></nav>
 <section class="g" id="monitor" aria-label="Real camera"></section>
 <button class="g hide" id="back"></button>
-<aside class="g"><span><span class="live"></span>角色模型</span><div id="models"></div></aside>
+<aside id="assetLauncher" class="g"><button id="openAssets" aria-label="打开素材仓库" aria-expanded="false" title="素材仓库"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1.5"/><path d="M5 10v9h14v-9M10 14h4"/></svg><span>仓库</span></button></aside><section id="assetDrawer" class="g" aria-label="素材仓库" hidden><div class="asset-heading"><strong>素材仓库</strong><button id="closeAssets" aria-label="关闭仓库">×</button></div><div id="assetTabs" role="tablist"></div><div id="assetContext"></div><div id="assetContent"><div id="models"></div></div></section>
 <div id="hint"></div>
 <footer class="g"><div id="strip"></div><button id="snap" title="拍摄分镜（空格）"></button><button id="play"></button></footer>
 <dialog id="pop"><div id="film"></div><div id="ops"></div><button onclick="pop.close()">关闭</button></dialog>
@@ -59,8 +59,9 @@ moon:{white:['#ffcc86','#c36c45'],body:['#fffbde','#e68b41'],fin:['#ff9481','#d6
 forest:{white:['#c8ec8a','#5f9e3e'],body:['#a6ec74','#3c9a3a'],fin:['#ffe27a','#e5961c'],sky:['#9fdcff','#fff5cf'],prop:'#3f9a4a',trunk:'#8a5a32',plat:'#4f7f3a',bg:'#eef6ea',dot:'#cfe3c6'},
 sea:{white:['#ffe7b0','#d4a35c'],body:['#ffe36a','#f09a00'],fin:['#ff9a7a','#d4472b'],sky:['#7fdcff','#1a5fb0'],prop:'#22a586',trunk:'#1b7a64',plat:'#3c6a9a',bg:'#e8f1fa',dot:'#c6d9ec'}}
 const SCENES=[['white','白模','cube'],['moon','月球','moon'],['forest','恐龙森林','leaf'],['sea','海底','wave']]
-let state={x:268,y:392,a:547,b:231,scene:'moon',white:true,model:'rocket'},shoot=false,cam=true,drag=false,timer,uid=0,
+let state={x:268,y:392,a:547,b:231,scene:'moon',white:true,model:'rocket',extras:[]},shoot=false,cam=true,drag=false,timer,uid=0,
 shots=[{...state,x:400,white:false},{...state,x:720,y:340,scene:'forest',white:false,model:'dino'}]
+let selected='primary', extraSerial=0, dragTarget=null;
 const key=s=>s.white?'white':s.scene
 function svg(w,h,body,k){let p='g'+(++uid),t=T[k];return ('<svg viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg"><defs>'+['white','body','fin','sky'].map(n=>'<linearGradient id="'+n+'" x2="'+(n=='sky'?0:1)+'" y2="1"><stop stop-color="'+t[n][0]+'"/><stop offset="1" stop-color="'+t[n][1]+'"/></linearGradient>').join('')+'<linearGradient id="blue" x2="1" y2="1"><stop stop-color="#71dfff"/><stop offset="1" stop-color="#0665ec"/></linearGradient></defs>'+body+'</svg>').replaceAll('id="','id="'+p).replaceAll('url(#','url(#'+p)}
 const shadow='<ellipse rx="89" ry="19" fill="#33355038" style="filter:blur(8px)"/>'
@@ -79,33 +80,34 @@ function deco(sc,k){let t=T[k]
 if(sc=='forest')return `<circle cx="400" cy="62" r="26" fill="#fff6" /><rect x="372" y="140" width="12" height="52" fill="${t.trunk}"/><circle cx="378" cy="128" r="30" fill="${t.prop}"/><rect x="60" y="150" width="9" height="42" fill="${t.trunk}"/><circle cx="64" cy="140" r="22" fill="${t.prop}"/>`
 if(sc=='sea')return `<path d="M120 0l40 200M260 0l-10 200M380 0l-50 200" stroke="#ffffff22" stroke-width="26"/><path d="M400 200q-10 -24 0 -48t0 -48M420 200q10 -20 0 -40" stroke="${t.prop}" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="330" cy="90" r="6" fill="#fff6"/><circle cx="345" cy="60" r="4" fill="#fff6"/>`
 return `<ellipse cx="110" cy="222" rx="49" ry="11" fill="#51516a33" stroke="#fff8" stroke-width="6"/><path d="M355 186l31 -35 29 9 24 31Z" fill="url(#body)"/>`}
-function preview(s){let d=Math.hypot(s.x-s.a,s.y-s.b),t=(s.a-s.x)/d||0,k=key(s);return svg(480,270,`<rect width="480" height="270" fill="url(#sky)"/>${deco(s.scene,k)}<path d="M0 188Q200 161 480 190V270H0" fill="url(#white)"/>${MODELS[s.model][1](240,237,Math.min(1.4,292/d),t*34)}<path d="M20 49V20H49M431 20H460V49M20 221V250H49M431 250H460V221" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>`,k)}
+function sceneObject(id,model,x,y,scale=.83){const chosen=selected===id;return `<g data-object="${id}" style="cursor:grab"><rect x="${x-112}" y="${y-205}" width="224" height="230" rx="24" fill="transparent"/>${chosen?`<ellipse cx="${x}" cy="${y}" rx="98" ry="26" fill="#2288ff15" stroke="#328aff" stroke-width="3" stroke-dasharray="6 5"/>`:''}${MODELS[model][1](x,y,scale,0)}</g>`}
+function extrasPreview(s){return (s.extras||[]).map(o=>MODELS[o.model][1](240+(o.a-s.a)*.56,237+(o.b-s.b)*.25,.62,0)).join('')}
+function preview(s){let d=Math.hypot(s.x-s.a,s.y-s.b),t=(s.a-s.x)/d||0,k=key(s);return svg(480,270,`<rect width="480" height="270" fill="url(#sky)"/>${deco(s.scene,k)}<path d="M0 188Q200 161 480 190V270H0" fill="url(#white)"/>${extrasPreview(s)}${MODELS[s.model][1](240,237,Math.min(1.4,292/d),t*34)}<path d="M20 49V20H49M431 20H460V49M20 221V250H49M431 250H460V221" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>`,k)}
 function draw(){let {x,y,a,b,scene}=state,k=key(state),th=T[k],[name,fn,icon]=MODELS[state.model]
 document.body.style.setProperty('--bg',th.bg);document.body.style.setProperty('--dot',th.dot)
-stage.innerHTML=shoot?preview(state):svg(1000,560,`<rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 53)" fill="${th.plat}" style="filter:drop-shadow(0 16px 15px #58608744)"/><rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 22)" fill="url(#white)" stroke="#ffffff99" stroke-width="3"/>${[[355,201,33],[713,278,22],[421,341,27],[616,364,60]].map(([u,v,r])=>prop(scene,k,u,v,r)).join('')}<path d="M${x} ${y-28}L${a} ${b-158}V${b}Z" stroke="#50adff" fill="#54baff20"/>${fn(a,b,.83,0)}<ellipse cx="${x}" cy="${y}" rx="50" ry="20" fill="#43cfff35" stroke="#fff" stroke-width="4" style="filter:drop-shadow(0 0 7px cyan)"/><g transform="translate(${x} ${y-33}) scale(${x>a?-.8:.8} .8)" fill="url(#blue)"><path d="M-22 0L-37 35M0 0V44M18 0L30 35" stroke="#2085ed" stroke-width="9" stroke-linecap="round"/><rect x="-38" y="-48" width="72" height="55" rx="14"/><path d="M29 -32L56 -45V-3L29 -16Z"/><circle cx="-21" cy="-59" r="17"/><circle cx="15" cy="-59" r="17"/></g><g transform="translate(${x} ${y-125})"><rect x="-46" y="-17" width="92" height="30" rx="15" fill="#2586ff"/><text text-anchor="middle" y="3" fill="white" font-size="14" font-family="system-ui">${drag?(cam?'移动中':name+'移动中'):'相机 01'}</text></g>`,k)
+stage.innerHTML=shoot?preview(state):svg(1000,560,`<rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 53)" fill="${th.plat}" style="filter:drop-shadow(0 16px 15px #58608744)"/><rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 22)" fill="url(#white)" stroke="#ffffff99" stroke-width="3"/>${[[355,201,33],[713,278,22],[421,341,27],[616,364,60]].map(([u,v,r])=>prop(scene,k,u,v,r)).join('')}<path d="M${x} ${y-28}L${a} ${b-158}V${b}Z" stroke="#50adff" fill="#54baff20"/>${[...state.extras||[],{id:'primary',model:state.model,a,b}].sort((l,r)=>l.b-r.b).map(o=>sceneObject(o.id,o.model,o.a,o.b)).join('')}<ellipse cx="${x}" cy="${y}" rx="50" ry="20" fill="#43cfff35" stroke="#fff" stroke-width="4" style="filter:drop-shadow(0 0 7px cyan)"/><g data-camera="true" transform="translate(${x} ${y-33}) scale(${x>a?-.8:.8} .8)" fill="url(#blue)"><path d="M-22 0L-37 35M0 0V44M18 0L30 35" stroke="#2085ed" stroke-width="9" stroke-linecap="round"/><rect x="-38" y="-48" width="72" height="55" rx="14"/><path d="M29 -32L56 -45V-3L29 -16Z"/><circle cx="-21" cy="-59" r="17"/><circle cx="15" cy="-59" r="17"/></g><g transform="translate(${x} ${y-125})"><rect x="-46" y="-17" width="92" height="30" rx="15" fill="#2586ff"/><text text-anchor="middle" y="3" fill="white" font-size="14" font-family="system-ui">${drag?(cam?'移动中':name+'移动中'):'相机 01'}</text></g>`,k)
 $('#back').classList.add('hide')
 $('#hint').textContent=shoot?'按空格拍摄 · 点「返回编辑」继续摆放':'拖动积木或机位调整位置 · 按空格拍摄'
 nav.querySelectorAll('button').forEach(e=>e.classList.toggle('on',e.dataset.k==k))
-$('#models').querySelectorAll('button').forEach(e=>e.classList.toggle('on',e.dataset.m==state.model))}
+if(window.updateAssetContext)window.updateAssetContext()}
 const fade=()=>stage.animate([{opacity:.25,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:350,easing:'ease-out'})
 nav.innerHTML=SCENES.map(([k,n,i])=>`<button data-k="${k}">${ic(i)}${n}</button>`).join('')
-nav.querySelectorAll('button').forEach(e=>e.onclick=()=>{let k=e.dataset.k;if(k=='white')state.white=true;else{state.scene=k;state.white=false;state.model=DEFAULT[k]}shoot=false;draw();fade()})
-const groups=[...new Set(Object.values(MODELS).map(m=>m[3]))]
-$('#models').innerHTML=groups.map(g=>`<span class="cat">${g}</span>`+Object.entries(MODELS).filter(([,m])=>m[3]==g).map(([m,[n,,i]])=>`<button data-m="${m}">${ic(i)}${n}</button>`).join('')).join('')
-$('#models').querySelectorAll('button').forEach(e=>e.onclick=()=>{state.model=e.dataset.m;draw()})
+nav.querySelectorAll('button').forEach(e=>e.onclick=()=>{let k=e.dataset.k;if(k=='white')state.white=true;else{state.scene=k;state.white=false}shoot=false;draw();fade()})
 $('#back').innerHTML=ic('back')+'返回编辑';$('#play').innerHTML=ic('play')+'分镜回放'
 $('#back').onclick=()=>{shoot=false;draw();fade()}
-function move(e){if(!drag)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223);state[cam?'x':'a']=482+u/f;state[cam?'y':'b']=Math.max(cam?145:236,270+v/f);draw()}
-stage.onpointerdown=e=>{if(shoot)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse());cam=Math.hypot(p.x-state.x,p.y-state.y+125)<Math.hypot(p.x-state.a,p.y-state.b+110);stage.setPointerCapture(e.pointerId);drag=true;move(e)}
-stage.onpointermove=move;stage.onlostpointercapture=()=>{drag=false;draw()}
-function list(){strip.innerHTML=shots.map((s,i)=>'<button><b>'+String(i+1).padStart(2,'0')+'</b>'+preview(s)+'</button>').join('');Array.from(strip.children).forEach((el,i)=>el.onclick=()=>{show(i);$('#ops').insertAdjacentHTML('beforeend','<button id="use">恢复机位</button><button id="del">删除</button>');$('#use').onclick=()=>{state={...shots[i]};shoot=false;draw();fade();pop.close()};$('#del').onclick=()=>{shots.splice(i,1);list();pop.close()}});$('#play').disabled=!shots.length}
+function move(e){if(!drag||!dragTarget)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223),px=482+u/f,py=Math.max(dragTarget==='camera'?145:236,270+v/f);if(dragTarget==='camera'){state.x=px;state.y=py}else if(dragTarget==='primary'){state.a=px;state.b=py}else{state.extras=state.extras.map(o=>o.id===dragTarget?{...o,a:px,b:py}:o)}draw()}
+stage.onpointerdown=e=>{if(shoot)return;let hit=e.target.closest('[data-object]'),cameraHit=e.target.closest('[data-camera]');if(hit){selected=hit.dataset.object;dragTarget=selected;cam=false}else if(cameraHit){dragTarget='camera';cam=true}else{selected=null;dragTarget=null;draw();return}stage.setPointerCapture(e.pointerId);drag=true;draw()}
+stage.onpointermove=move;stage.onlostpointercapture=()=>{drag=false;dragTarget=null;draw()}
+function list(){strip.innerHTML=shots.map((s,i)=>'<button><b>'+String(i+1).padStart(2,'0')+'</b>'+preview(s)+'</button>').join('');Array.from(strip.children).forEach((el,i)=>el.onclick=()=>{show(i);$('#ops').insertAdjacentHTML('beforeend','<button id="use">恢复机位</button><button id="del">删除</button>');$('#use').onclick=()=>{state={...shots[i],extras:[...(shots[i].extras||[])]};selected=null;shoot=false;draw();fade();pop.close()};$('#del').onclick=()=>{shots.splice(i,1);list();pop.close()}});$('#play').disabled=!shots.length}
 function show(i){$('#film').innerHTML=preview(shots[i]);$('#ops').innerHTML='<span>分镜 '+(i+1)+' / '+shots.length+'</span>';if(!pop.open)pop.showModal()}
 $('#play').onclick=()=>{let i=0;show(i);timer=setInterval(()=>show(++i%shots.length),1300)}
 pop.onclose=()=>clearInterval(timer)
 $('#snap').onclick=()=>{shots.push({...state});list();strip.scrollLeft=strip.scrollWidth;stage.animate([{opacity:.15},{opacity:1}],300)}
-document.onkeydown=e=>{if(e.code=='Space'&&!pop.open){e.preventDefault();if(!e.repeat)$('#snap').click()}}
+document.onkeydown=e=>{if(e.code=='Space'&&!pop.open&&!e.target.closest('input,textarea,button,select,dialog')){e.preventDefault();if(!e.repeat)$('#snap').click()}}
 draw();list()
 </script>
 <link rel="stylesheet" href="viewport.css">
 <script src="viewport.js"></script>
-<script src="creator.js"></script></html>
+<script src="creator.js"></script>
+<link rel="stylesheet" href="assets.css">
+<script src="assets.js"></script></html>

@@ -66,7 +66,7 @@
     try { current.start(); } catch(e) { recognizer = null; setListening(false); setStatus(`无法启动麦克风：${e.message}`,'error'); }
   }
   function makeRequest() {
-    return {version:1, prompt:prompt.value.trim(), aspect_ratio:q('videoRatio').value, duration_seconds:Number(q('videoDuration').value), references: references.map((s,i)=>({index:i+1, scene:s.scene, white_model:s.white, camera:{x:s.x,y:s.y}, character:{x:s.a,y:s.b,model:s.model}, image_svg:preview(s)}))};
+    return {version:1, prompt:prompt.value.trim(), aspect_ratio:q('videoRatio').value, duration_seconds:Number(q('videoDuration').value), references: references.map((s,i)=>({index:i+1, scene:s.scene, white_model:s.white, camera:{x:s.x,y:s.y}, character:{x:s.a,y:s.b,model:s.model}, extra_objects:s.extras||[], image_svg:preview(s)}))};
   }
   function downloadRequest() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(makeRequest(),null,2)], {type:'application/json'}));

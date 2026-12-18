@@ -1,0 +1,35 @@
+#assetLauncher{left:24px;top:104px;bottom:auto;padding:5px!important;z-index:5}
+#assetLauncher button{display:grid;gap:5px;justify-items:center;padding:11px 12px;color:#526783;border-radius:16px}
+#assetLauncher button .ic{width:26px;height:26px}
+#assetLauncher button.on{background:#fff;color:#197cff}
+#assetDrawer[hidden]{display:none!important}
+#assetDrawer{position:fixed;left:100px;top:104px;width:310px;max-width:calc(100vw - 115px);max-height:calc(100vh - 220px);overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;align-items:stretch;padding:16px;gap:12px;z-index:5;background:#fdfdfff5;box-shadow:0 15px 40px #46587730}
+.asset-heading{display:flex;align-items:center;justify-content:space-between;font-size:19px}
+#assetDrawer .asset-heading button{font-size:24px;padding:2px 9px;line-height:1;color:#697890}
+#assetTabs{display:flex;gap:4px;background:#eef2f9;padding:4px;border-radius:13px}
+#assetTabs button{flex:1;font-size:12px;white-space:nowrap;padding:8px 4px;border-radius:10px}
+#assetTabs button.on{box-shadow:0 2px 5px #43567b1d}
+#assetContext{font-size:12px;color:#51647e;background:#edf4ff;border-radius:11px;padding:8px 10px;line-height:1.5}
+#assetContext button{padding:4px 6px;font-size:11px;color:#1d70d7}
+#assetContent{display:flex;flex-direction:column;gap:10px}
+#assetSearch,#assetEndpoint,#assetPrompt{width:100%;border:1px solid #dbe3ee;border-radius:12px;background:#f7f9fd;padding:10px 12px;font:inherit;font-size:13px;color:#25324a;outline:none}
+#assetSearch:focus,#assetEndpoint:focus,#assetPrompt:focus{border-color:#348aff;box-shadow:0 0 0 2px #348aff22}
+#assetCategories{display:flex;flex-wrap:wrap;gap:5px}
+#assetCategories button{font-size:11px;white-space:nowrap;padding:6px 10px;background:#edf1f7;border-radius:999px}
+#assetCategories button.on{background:#197cff;color:white;box-shadow:none}
+#models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#models button.asset-card{display:flex;flex-direction:column;align-items:stretch;gap:4px;border:1px solid #e4e9f2;border-radius:15px;padding:6px;background:#edf1f9;overflow:hidden;box-shadow:none;text-align:center;color:#35425a}
+#models button.asset-card:hover{border-color:#2087ff;background:#e4efff;color:#146adc}
+#models button.asset-card.on{border-color:#2087ff;box-shadow:inset 0 0 0 1px #2087ff}
+.asset-thumb{display:block;aspect-ratio:1.15;background:radial-gradient(ellipse at 50% 30%,#fff,#e2e9f7);border-radius:11px;overflow:hidden}
+.asset-thumb svg{width:100%;height:100%;transition:transform .35s ease}
+.asset-card:hover .asset-thumb svg{transform:scale(1.06)}
+.asset-name{font-size:12px;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-empty,.asset-note{font-size:12px;color:#69788f;line-height:1.55;margin:0}
+.asset-empty{grid-column:1/-1;text-align:center;padding:24px 0}
+#assetDrawer .asset-action{background:#197cff;color:white;font-size:13px;border-radius:12px;padding:11px}
+#assetDrawer .asset-file{display:flex;align-items:center;justify-content:space-between;background:#eef2f9;border-radius:11px;padding:8px;gap:6px;font-size:12px;overflow:hidden}
+.asset-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.asset-file a{color:#197cff;text-decoration:none;white-space:nowrap}
+#assetPrompt{min-height:92px;resize:vertical}
+@media(max-width:850px){#assetLauncher{left:12px;top:116px}#assetDrawer{left:76px;top:116px;max-width:calc(100vw - 90px);max-height:calc(100vh - 210px)}}
