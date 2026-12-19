@@ -115,13 +115,32 @@ footer { animation-delay: .2s; }
 /* Keep the camera monitor and view controls in separate lanes. */
 @media (min-width: 1201px) {
   #viewControls {
-    left: clamp(390px, 25vw, 500px) !important;
+    left: calc(50% + 215px) !important;
     right: auto !important;
-    top: 111px !important;
+    top: 20px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: 0 !important;
   }
 
   body.assets-claw #assetDrawer {
     width: clamp(280px, 22vw, 340px) !important;
+  }
+}
+
+@media (min-width: 851px) and (max-width: 1200px) {
+  #viewControls {
+    left: calc(50% + 150px) !important;
+    right: auto !important;
+    top: 16px !important;
+    transform: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: 0 !important;
   }
 }
 
@@ -360,4 +379,144 @@ footer {
   .hardware-status, .create-tools, .capture-pod-button, #snap, #play {
     animation: none !important;
   }
+}
+
+#viewControls capsule-toggle {
+  display: block;
+  width: 82px;
+  height: 64px;
+  --capsule-radius: 14px;
+  --capsule-border: 2px solid var(--capsule-ink);
+  --capsule-shadow: 0 3px 0 var(--capsule-ink);
+}
+
+#viewControls {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+@media (min-width: 851px) {
+  #stage,
+  #stage.lens {
+    top: 168px !important;
+  }
+}
+
+@media (max-width: 850px) {
+  #viewControls capsule-toggle {
+    width: 82px;
+    height: 64px;
+  }
+
+  #stage,
+  #stage.lens {
+    top: 183px !important;
+  }
+}
+
+#viewControls .view-adjust {
+  display: none !important;
+}
+
+/* 27-inch QHD studio: keep Capsule components and reserve explicit workspace lanes.
+   CSS viewport sizes also cover 125% / 150% OS display scaling. */
+@media (min-width: 1400px) and (min-height: 800px) {
+  :root {
+    --studio-edge: clamp(22px, 1.45vw, 38px);
+    --studio-gap: clamp(18px, 1.2vw, 32px);
+    --studio-library: clamp(310px, 18.5vw, 470px);
+    --studio-left: calc(var(--studio-edge) + var(--studio-library) + var(--studio-gap));
+    --studio-top: calc(var(--studio-edge) + clamp(116px, 5.4vw, 138px));
+    --studio-bottom: calc(var(--studio-edge) + clamp(102px, 5.2vw, 134px));
+    --studio-monitor: clamp(210px, 11.5vw, 294px);
+    --studio-actions: clamp(224px, 13vw, 334px);
+    --studio-tap: clamp(46px, 2.5vw, 62px);
+  }
+  body { font-size: clamp(15px, .8vw, 20px); }
+  header { top: var(--studio-edge); left: var(--studio-edge); font-size: clamp(22px, 1.2vw, 30px); gap: 14px; padding: 12px 20px !important; }
+  header i { width: clamp(38px, 2.1vw, 52px); height: clamp(38px, 2.1vw, 52px); }
+  .brand-name small { font-size: clamp(9px, .48vw, 12px); }
+  nav { top: var(--studio-edge); gap: 8px; padding: 9px; }
+  nav button { min-width: clamp(106px, 6.5vw, 166px); min-height: var(--studio-tap); font-size: clamp(14px, .74vw, 19px); padding: 7px 12px; }
+  nav .scene-symbol { width: clamp(34px, 1.75vw, 44px); height: clamp(34px, 1.75vw, 44px); }
+  #monitor { top: calc(var(--studio-top) + 18px); right: calc(var(--studio-edge) + 18px); width: var(--studio-monitor); padding: 8px; }
+  #monitor .camera-label strong, #monitor .camera-placeholder button { font-size: clamp(13px, .65vw, 17px); }
+  #monitor .camera-placeholder button, #monitor .camera-label button { min-height: 44px; }
+  #viewControls { top: var(--studio-edge) !important; left: auto !important; right: var(--studio-edge) !important; transform: none !important; }
+  #viewControls capsule-toggle { width: clamp(128px, 6.4vw, 164px) !important; height: clamp(82px, 4vw, 102px) !important; }
+  #assetLauncher { left: var(--studio-edge); top: var(--studio-top); }
+  #assetDrawer, body.assets-claw #assetDrawer { left: var(--studio-edge); top: var(--studio-top); bottom: var(--studio-edge) !important; width: var(--studio-library) !important; padding: clamp(14px, 1vw, 25px); gap: 14px; }
+  .asset-heading { font-size: clamp(20px, 1vw, 26px); }
+  .asset-heading small { font-size: clamp(10px, .48vw, 12px); }
+  #assetDrawer .asset-heading button { min-width: 44px; min-height: 44px; }
+  #assetTabs button, .asset-view-switch button { min-height: 44px; font-size: clamp(12px, .67vw, 17px); }
+  #assetSearch, #assetEndpoint, #assetPrompt, #assetContext, #assetContext button, #assetDrawer .asset-note { font-size: clamp(12px, .65vw, 16px); }
+  #assetSearch { min-height: var(--studio-tap); }
+  #assetDrawer .asset-library { grid-template-columns: clamp(58px, 3vw, 77px) minmax(0, 1fr); gap: 10px; min-height: 0; height: auto; }
+  #assetCategories button { font-size: clamp(12px, .6vw, 15px); min-height: clamp(58px, 3.5vw, 88px); }
+  .category-icon { width: 32px; height: 32px; }
+  .category-icon .ic { width: 22px; height: 22px; }
+  #models { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asset-name { font-size: clamp(13px, .7vw, 18px); }
+  #assetDrawer .asset-claw-console { height: auto; }
+  #assetClaw { height: clamp(320px, 43vh, 620px) !important; }
+  #assetDrawer .asset-claw-console .asset-note { font-size: clamp(12px, .6vw, 15px); line-height: 1.4; }
+  #stage, #stage.lens { top: var(--studio-top) !important; bottom: var(--studio-bottom) !important; left: var(--studio-left) !important; right: var(--studio-edge) !important; }
+  body:not(.assets-open) #stage, body:not(.assets-open) #stage.lens { left: calc(var(--studio-edge) + 110px) !important; }
+  #stage svg { transform: scale(1.065); }
+  footer { left: var(--studio-left) !important; right: calc(var(--studio-edge) + var(--studio-actions) + var(--studio-gap)) !important; width: auto; bottom: var(--studio-edge); transform: none !important; justify-content: center; gap: clamp(12px, .8vw, 20px) !important; padding: 10px 16px !important; }
+  body:not(.assets-open) footer { left: calc(var(--studio-edge) + 110px) !important; }
+  .storyboard-label { font-size: clamp(15px, .8vw, 20px); flex: none; }
+  .storyboard-label small { font-size: 10px; }
+  #strip { min-width: 0; max-width: none; overflow-x: auto; }
+  #strip button { width: clamp(104px, 5.9vw, 150px); }
+  #strip b { font-size: 12px; }
+  #snap { width: clamp(58px, 3.1vw, 80px); height: clamp(58px, 3.1vw, 80px); flex: none; }
+  .capture-pod-button { width: var(--studio-tap); height: var(--studio-tap); }
+  #play { min-height: var(--studio-tap); font-size: clamp(14px, .7vw, 18px); }
+  .create-tools { left: auto !important; right: var(--studio-edge) !important; bottom: var(--studio-edge) !important; width: var(--studio-actions); justify-content: flex-end; gap: 12px !important; padding: 0 !important; }
+  .create-tools .voice-toggle { width: var(--studio-tap); height: var(--studio-tap); flex: none; }
+  .create-tools .create-video { min-height: var(--studio-tap); font-size: clamp(14px, .75vw, 19px); padding-inline: clamp(14px, 1vw, 25px); }
+  #creator { max-width: 1000px; }
+  .capsule-dialog { width: min(800px, calc(100% - 32px)); }
+  dialog button { min-height: 44px; }
+}
+
+/* The camera switch has a separate status row within its transparent iframe. */
+#viewControls capsule-toggle { background: transparent !important; }
+@media (max-width: 1399px), (max-height: 799px) {
+  #viewControls capsule-toggle { width: 112px !important; height: 84px !important; }
+}
+
+/* GULUBAI branding and scene selector / physical camera control cluster. */
+header.studio-brand {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+header.studio-brand::after { display: none; }
+.gulubai-logo { display: block; width: clamp(148px, 13vw, 280px); height: auto; object-fit: contain; }
+.scene-controls { display: contents; }
+@media (min-width: 851px) {
+  .scene-controls { position: fixed; z-index: 6; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; }
+  .scene-controls nav { position: static !important; transform: none !important; flex: 0 0 auto; }
+  .scene-controls #viewControls { position: static !important; transform: none !important; flex: 0 0 auto; padding: 0 !important; margin: 0 !important; max-width: none; }
+  .scene-controls #viewControls capsule-toggle { width: 150px !important; height: 110px !important; }
+}
+@media (min-width: 1400px) and (min-height: 800px) {
+  .scene-controls { top: var(--studio-edge); gap: 18px; }
+  .scene-controls #viewControls capsule-toggle { width: clamp(168px, 7.6vw, 195px) !important; height: clamp(110px, 5vw, 128px) !important; }
+}
+@media (min-width: 851px) and (max-width: 1100px) {
+  .scene-controls { gap: 5px; }
+  .scene-controls #viewControls capsule-toggle { width: 116px !important; height: 92px !important; }
+  .gulubai-logo { width: 138px; }
+}
+@media (max-width: 850px) {
+  .gulubai-logo { width: 132px; }
+  #viewControls capsule-toggle { width: 124px !important; height: 92px !important; }
 }

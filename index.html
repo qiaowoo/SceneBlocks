@@ -41,10 +41,10 @@ dialog button{background:#eef3fa}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="creator.css">
-<script type="module" src="vendor/capsule-club-ui/capsule-club.js"></script>
+<script type="module" src="vendor/capsule-club-ui/capsule-club.js?v=gulubai-3"></script>
 <div id="stage" role="region" aria-label="场景编辑画布"></div>
-<header class="g"><i aria-hidden="true"></i><span class="brand-name">SceneBlocks<small>口袋片场 · POCKET STUDIO</small></span><span class="brand-badge">PLAY</span></header>
-<nav class="g" aria-label="选择片场"></nav>
+<header class="g studio-brand"><img src="branding/gulubai-logo.png" alt="GULUBAI" class="gulubai-logo"></header>
+<div class="scene-controls"><nav class="g" aria-label="选择片场"></nav></div>
 <div id="sceneHeading"><span class="eyebrow">NOW STAGING</span><strong id="sceneName">月球片场</strong><span id="sceneMode">搭景模式</span></div>
 <section class="g" id="monitor" aria-label="真实摄像头"></section>
 <button class="g hide" id="back"></button>
@@ -125,12 +125,12 @@ document.onkeydown=e=>{if(e.code=='Space'&&!pop.open&&!e.target.closest('input,t
 draw();list()
 </script>
 <link rel="stylesheet" href="viewport.css">
-<script src="viewport.js"></script>
+<script src="viewport.js?v=gulubai-3"></script>
 <script src="creator.js"></script>
 <link rel="stylesheet" href="assets.css">
 <script src="assets.js"></script>
 <link rel="stylesheet" href="miniature.css">
-<link rel="stylesheet" href="capsule-theme.css">
+<link rel="stylesheet" href="capsule-theme.css?v=gulubai-3">
 <script src="capsule-shell.js"></script>
 <div class="hardware-status" role="status"><span class="live"></span>模拟积木 <strong>2/2</strong></div>
 </html>

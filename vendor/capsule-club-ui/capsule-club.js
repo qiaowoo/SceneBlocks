@@ -60,7 +60,7 @@ export class CapsuleElement extends HTMLElement {
           border-radius: var(--capsule-radius, 22px);
           border: var(--capsule-border, 2.8px solid #3d2470);
           box-shadow: var(--capsule-shadow, 0 6px 0 #3d2470);
-          background: #ffffff;
+          background: transparent;
           overflow: hidden;
           box-sizing: border-box;
           contain: layout style;
@@ -75,7 +75,7 @@ export class CapsuleElement extends HTMLElement {
           width: 100%;
           height: 100%;
           border: 0;
-          background: #ffffff;
+          background: transparent;
         }
       </style>
       <iframe allow="autoplay"></iframe>
@@ -139,6 +139,7 @@ export class CapsuleElement extends HTMLElement {
     if (!base.endsWith('/')) base += '/';
     const url = new URL(`components/${meta.slug}/index.html`, base);
     if (this.hasAttribute('grid')) url.searchParams.set('grid', '1');
+    if (meta.slug === 'toggle') url.searchParams.set('v', 'gulubai-3');
     if (bust) url.searchParams.set('r', String(Date.now()));
     return url.href;
   }
