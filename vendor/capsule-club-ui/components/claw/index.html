@@ -1,0 +1,1522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Capsule Club · Claw Select (3D Dropdown Picker)</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root{
+    --ink:#3d2470; --cream:#fff8ee; --butter:#ffe27a; --pink:#ff9bc8; --mint:#a8f0cf;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; height:100%; background:#ffffff;
+    font-family:Fredoka,system-ui,-apple-system,sans-serif; color:var(--ink);
+    overflow:hidden; user-select:none; -webkit-user-select:none;
+  }
+  #stage{
+    position:fixed; inset:0; width:100%; height:100%; display:block;
+    cursor:default; touch-action:none;
+  }
+
+  /* Top Floating 3D Dropdown Trigger Pill ("Choose Mascot ▾ ★") matching Concept A! */
+  .trigger-wrap{
+    position:fixed; left:50%; top:max(22px, env(safe-area-inset-top));
+    transform:translateX(-50%);
+    z-index:14; display:flex; flex-direction:column; align-items:center;
+    transition:top .42s cubic-bezier(.34,1.38,.64,1);
+    pointer-events:none;
+  }
+  .trigger-wrap.closed{
+    top:50%; transform:translate(-50%, -50%);
+  }
+  .trigger-btn{
+    pointer-events:auto;
+    appearance:none; font:inherit; cursor:pointer;
+    display:inline-flex; align-items:center; gap:10px;
+    padding:10px 18px 10px 16px;
+    background:var(--cream);
+    color:var(--ink);
+    border:2.8px solid var(--ink);
+    border-radius:999px;
+    box-shadow:0 5px 0 var(--ink), inset 0 -4px 0 #ede2d0;
+    font-weight:700; font-size:17px; letter-spacing:.015em;
+    transition:transform .16s cubic-bezier(.34,1.56,.64,1), box-shadow .16s, background .24s;
+    max-width:calc(100vw - 28px);
+    white-space:nowrap;
+  }
+  .trigger-btn:hover{ transform:translateY(-2px); box-shadow:0 7px 0 var(--ink), inset 0 -4px 0 #ede2d0; }
+  .trigger-btn:active{ transform:translateY(3px); box-shadow:0 2px 0 var(--ink), inset 0 -2px 0 #ede2d0; }
+  .trigger-btn.bump{ animation:pillBump .28s cubic-bezier(.34,1.56,.64,1); }
+  .trigger-btn.holo{
+    background:linear-gradient(120deg,#fff6c8,#ffd6ec,#ccf4ff,#e0d4ff,#fff6c8);
+    background-size:240% 240%; animation:holoShift 2.6s linear infinite;
+    box-shadow:0 5px 0 var(--ink), inset 0 -4px 0 rgba(164,142,216,.28);
+  }
+  @keyframes pillBump{ 0%{transform:scale(1)} 42%{transform:scale(1.07)} 100%{transform:scale(1)} }
+  @keyframes holoShift{ 0%{background-position:0% 50%} 100%{background-position:240% 50%} }
+
+  .trig-dot{
+    width:13px; height:13px; border-radius:50%;
+    border:2.2px solid var(--ink); background:var(--butter); flex:none;
+    transition:background .2s;
+  }
+  .trig-dot.holo-dot{
+    background:conic-gradient(#ffe27a,#ff9bc8,#9de0ff,#b983ff,#ffe27a);
+  }
+  .trig-label{ display:inline-flex; align-items:center; gap:7px; }
+  .trig-tag{
+    font-size:11.5px; font-weight:700; letter-spacing:.04em;
+    padding:2px 8px; border-radius:999px;
+    border:2px solid var(--ink); background:#ffffff; color:var(--ink);
+  }
+  .trig-tag:empty{ display:none; }
+  .trig-caret{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:16px; height:16px; transition:transform .28s cubic-bezier(.34,1.4,.64,1);
+  }
+  .trigger-wrap.closed .trig-caret{ transform:rotate(-90deg); }
+  .trig-star{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:24px; height:24px; border-radius:50%;
+    background:var(--butter); border:2.2px solid var(--ink);
+    font-size:13px; line-height:1; color:var(--ink); flex:none;
+  }
+  .closed-hint{
+    margin-top:14px; font-size:12.5px; font-weight:600; color:rgba(61,36,112,.58);
+    opacity:0; transform:translateY(-4px); transition:opacity .24s, transform .24s;
+    pointer-events:none;
+  }
+  .trigger-wrap.closed .closed-hint{ opacity:1; transform:translateY(0); }
+
+  /* Bottom Minimal Capsule Club Controls & Status Bar */
+  .hud{
+    position:fixed; left:50%; bottom:max(22px, env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    z-index:12; display:flex; flex-direction:column; align-items:center; gap:10px;
+    pointer-events:none; width:max-content; max-width:calc(100vw - 24px);
+    transition:opacity .26s, transform .26s;
+  }
+  .hud.dimmed{ opacity:0; transform:translate(-50%, 10px); }
+  .pill{
+    display:inline-flex; align-items:center; gap:9px;
+    padding:8px 18px; border-radius:999px;
+    background:#ffffff; border:2.4px solid var(--ink);
+    box-shadow:0 3.5px 0 var(--ink);
+    font-weight:700; font-size:13.5px; letter-spacing:.025em; color:var(--ink);
+    white-space:nowrap; transition:background .25s;
+  }
+  .pill.holo{
+    background:linear-gradient(120deg,#fff6c8,#ffd6ec,#ccf4ff,#e0d4ff,#fff6c8);
+    background-size:240% 240%; animation:holoShift 2.6s linear infinite;
+  }
+  .pill-dot{
+    width:10px; height:10px; border-radius:50%;
+    border:2px solid var(--ink); background:#68c3ff; flex:none;
+  }
+  .pill-dot.pulse{ animation:dotPulse .65s ease-in-out infinite alternate; }
+  @keyframes dotPulse{ from{transform:scale(.85)} to{transform:scale(1.22)} }
+
+  .controls{
+    display:flex; flex-wrap:wrap; justify-content:center; gap:7px; pointer-events:auto;
+  }
+  .btn{
+    appearance:none; font:inherit; font-weight:700; font-size:12.5px; letter-spacing:.01em;
+    color:var(--ink); background:var(--cream);
+    border:2.2px solid var(--ink); border-radius:999px;
+    padding:5.5px 12px; cursor:pointer; box-shadow:0 3px 0 var(--ink);
+    display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
+    transition:transform .1s, box-shadow .1s, background .15s;
+    touch-action:manipulation;
+  }
+  @media (max-width:680px){
+    .controls{ flex-wrap:wrap; }
+  }
+  .btn:hover{ transform:translateY(-1px); box-shadow:0 4px 0 var(--ink); }
+  .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
+  .btn.active{ background:var(--butter); }
+  .btn.sound-on{ background:var(--butter); }
+  .btn.sound-off{ background:#efeaf8; opacity:.82; }
+  .btn-swatch{
+    width:9px; height:9px; border-radius:50%; border:1.8px solid var(--ink); flex:none;
+  }
+  .hint{
+    font-size:11.5px; font-weight:600; color:rgba(61,36,112,.56);
+    letter-spacing:.015em; text-align:center;
+  }
+  @media (max-width:540px){
+    .trigger-btn{ font-size:15px; padding:8px 14px; gap:8px; }
+    .pill{ font-size:12px; padding:6px 12px; }
+    .btn{ font-size:11.5px; padding:4.5px 9px; }
+    .hint{ font-size:10.5px; }
+  }
+  body.in-frame .trigger-wrap:not(.closed){ top:20px; }
+</style>
+</head>
+<body>
+<canvas id="stage" role="listbox" aria-label="Claw Select Mascot Picker" tabindex="0"></canvas>
+
+<div class="trigger-wrap" id="triggerWrap">
+  <button class="trigger-btn" id="triggerBtn" role="combobox" aria-haspopup="listbox" aria-expanded="true" aria-label="Choose Mascot dropdown">
+    <span class="trig-dot" id="trigDot"></span>
+    <span class="trig-label">
+      <span id="trigTitle">Choose Mascot</span>
+      <span class="trig-tag" id="trigTag"></span>
+    </span>
+    <span class="trig-caret" aria-hidden="true">▾</span>
+    <span class="trig-star" aria-hidden="true">★</span>
+  </button>
+  <div class="closed-hint">Click to open the 3D Claw Picker</div>
+</div>
+
+<div class="hud" id="hud">
+  <div class="pill" id="statusPill" role="status" aria-live="polite">
+    <span class="pill-dot" id="pillDot"></span>
+    <span id="statusText">HOVER TO AIM CLAW · CLICK CAPSULE TO PICK ★</span>
+  </div>
+  <div class="controls" id="slotBtns">
+    <button class="btn" data-slot="0"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
+    <button class="btn" data-slot="1"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
+    <button class="btn" data-slot="2"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
+    <button class="btn" data-slot="3"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
+    <button class="btn" data-slot="4"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
+    <button class="btn" id="shuffleBtn" type="button" title="Restock 5 random balls">↻ Shuffle</button>
+    <button class="btn sound-on" id="soundBtn" aria-pressed="true">🔊 Sound</button>
+  </div>
+  <div class="hint" id="hintText">Hover glides the 2-axis gantry · Click any capsule to drop &amp; grab · Arrows / Enter / Esc supported</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {
+  INK_COL, holoTime, TIERS, toonMat, InkPipeline, FxStage,
+  makeHoverShadow, makeSplitCapsule, styleSplitCapsule, STICKER_CATALOG, loadHoloSticker, watchCanvasActive,
+  emitComponentEvent,
+} from '../../engine/cc-engine.js';
+import { ClawSound } from './sound.js';
+
+if (window.self !== window.top) document.body.classList.add('in-frame');
+
+/* ---------------- Device Detection (Safari / iPadOS Safe!) ---------------- */
+const isTouchDevice = (
+  /iPad|iPhone|iPod|Android/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1200)
+);
+const prefersReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+ClawSound.prefetch();
+
+/* ---------------- DOM Refs ---------------- */
+const canvas      = document.getElementById('stage');
+const triggerWrap = document.getElementById('triggerWrap');
+const triggerBtn  = document.getElementById('triggerBtn');
+const trigDot     = document.getElementById('trigDot');
+const trigTitle   = document.getElementById('trigTitle');
+const trigTag     = document.getElementById('trigTag');
+const hudEl       = document.getElementById('hud');
+const statusPill  = document.getElementById('statusPill');
+const pillDot     = document.getElementById('pillDot');
+const statusText  = document.getElementById('statusText');
+const hintText    = document.getElementById('hintText');
+const soundBtn    = document.getElementById('soundBtn');
+const shuffleBtn  = document.getElementById('shuffleBtn');
+const slotBtnEls  = [...document.querySelectorAll('#slotBtns .btn[data-slot]')];
+
+/* ---------------- Renderer, Scenes & 2-Weight Exact-Distance Ink Engine ---------------- */
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = false;
+
+const bgScene      = new THREE.Scene();
+const mainScene    = new THREE.Scene();
+const overlayScene = new THREE.Scene();
+const spriteScene  = new THREE.Scene();
+const fxScene      = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 0.1, 100);
+
+// Exact 2-Weight Ink Engine (hardware scissor-culled + single-pass 3x3 exact Euclidean inner contour)
+const ink = new InkPipeline(
+  renderer,
+  isTouchDevice
+    ? { ss: 1.25, maxDimPx: 1120, outerOut: 1.80, outerIn: 0.42, silSigma: 1.50, partSigma: 1.20, sharpInner: true, innerW: 1.18, creaseCos: 0.66, depthThresh: 0.115, creaseStep: 1.0 }
+    : { ss: 1.50, maxDimPx: 1680, outerOut: 1.90, outerIn: 0.44, silSigma: 1.65, partSigma: 1.35, sharpInner: true, innerW: 1.24, creaseCos: 0.66, depthThresh: 0.105, creaseStep: 1.0 }
+);
+const fx = new FxStage(bgScene, fxScene);
+
+/* ---------------- Gesture-Gated Foley Unlock ---------------- */
+function unlockAudio(){ ClawSound.unlock(); }
+addEventListener('touchstart', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('touchend', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('pointerdown', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('keydown', unlockAudio, { capture: true, once: true, passive: true });
+
+/* ---------------- Crystal-Clear Acrylic Enclosure Glass Shader (sRGB-Matched!) ---------------- */
+function makeGlassPaneMat({ tint = '#cbeeff', baseAlpha = 0.11, rimBoost = 0.72, specStrength = 0.42 } = {}){
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: {
+      uInk:  { value: INK_COL },
+      uTint: { value: new THREE.Color(tint) },
+      uBaseA:{ value: baseAlpha },
+      uRim:  { value: rimBoost },
+      uSpec: { value: specStrength },
+    },
+    vertexShader: /* glsl */`
+      out vec2 vUv; out vec3 vN; out vec3 vV;
+      void main(){
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      precision highp float;
+      uniform vec3 uInk, uTint;
+      uniform float uBaseA, uRim, uSpec;
+      in vec2 vUv; in vec3 vN; in vec3 vV;
+      out vec4 fragColor;
+      vec3 linearToSRGB(vec3 c){
+        c = max(c, vec3(0.0));
+        return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+      }
+      void main(){
+        // Subtle glossy diagonal specular reflection bands + delicate top-edge glass bevel!
+        float d1 = abs((vUv.x * 0.78 + vUv.y * 0.56) - 0.62);
+        float s1 = smoothstep(0.095, 0.045, d1) * uSpec;
+        float d2 = abs((vUv.x * 0.78 + vUv.y * 0.56) - 0.80);
+        float s2 = smoothstep(0.042, 0.018, d2) * uSpec * 0.62;
+        float topShine = smoothstep(0.94, 0.995, vUv.y) * 0.52 * uRim;
+        float edgeV = smoothstep(0.978, 0.996, vUv.y) * uRim * 0.72;
+        float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.7) * 0.14;
+        vec3 col = mix(uTint, vec3(1.0), clamp(s1 + s2 + topShine + 0.16, 0.0, 1.0));
+        float a = clamp(uBaseA + fres + s1 * 0.42 + s2 * 0.28 + topShine * 0.48, 0.0, 0.68);
+        col = mix(col, uInk, edgeV * 0.35);
+        fragColor = vec4(linearToSRGB(col), a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+const backSideGlassMat = makeGlassPaneMat({ tint: '#c8ebff', baseAlpha: 0.095, rimBoost: 0.72, specStrength: 0.36 });
+const frontGlassMat    = makeGlassPaneMat({ tint: '#d4f1ff', baseAlpha: 0.028, rimBoost: 0.85, specStrength: 0.44 });
+
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  const dpr = Math.min(devicePixelRatio, isTouchDevice ? 1.5 : 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // Balanced elevated 3/4 isometric-toy camera framing cleanly between top trigger pill & bottom HUD (generous whitespace!)
+  const zDist = Math.max(16.8, (aspect < 0.72 ? 19.6 : 17.5) / Math.max(0.55, Math.min(1.18, aspect)));
+  camera.position.set(0, zDist * 0.34, zDist);
+  camera.lookAt(0, -0.26, 0);
+  camera.updateProjectionMatrix();
+  ink.resize(w, h);
+}
+addEventListener('resize', resize); resize();
+
+/* ---------------- Silky 180-Frame Desktop / 90-Frame Mobile Turntable Loader ---------------- */
+const TT_VERT = /* glsl */`out vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const TT_FRAG = /* glsl */`
+  precision highp float;
+  uniform sampler2D uTex; uniform vec4 uCell; uniform vec2 uHalfPx;
+  in vec2 vUv; out vec4 fragColor;
+  vec3 linearToSRGB(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+  void main(){
+    vec4 s = texture(uTex, uCell.xy + mix(uHalfPx, uCell.zw - uHalfPx, vUv));
+    if (s.a < 0.012) discard;
+    fragColor = vec4(linearToSRGB(s.rgb), s.a);
+  }
+`;
+
+const gpuUploadQueue = [];
+function enqueueGpuUpload(tex){ return new Promise(resolve => gpuUploadQueue.push({ tex, resolve })); }
+function drainOneGpuUpload(){
+  if (!gpuUploadQueue.length) return;
+  const item = gpuUploadQueue.shift();
+  renderer.initTexture(item.tex);
+  item.resolve();
+}
+
+const toyCache   = new Map();
+
+async function loadToy(slug, size = 1.84){
+  if (toyCache.has(slug)) return toyCache.get(slug);
+  const rec = await loadHoloSticker(slug, { basePath: '../../stickers', size: size * 1.12, renderer });
+  rec.mesh.visible = false;
+  rec.mesh.renderOrder = 3;
+  spriteScene.add(rec.mesh);
+  toyCache.set(slug, rec);
+  return rec;
+}
+
+/* ---------------- 5 Randomized Capsule Options Drawn Fresh From All 50 Capsule Club Stickers! ---------------- */
+const SLOT_COORDS = [
+  { x: -1.36, z: +0.46 },
+  { x: -0.72, z: -0.60 },
+  { x:  0.00, z: +0.52 },
+  { x: +0.72, z: -0.60 },
+  { x: +1.36, z: +0.46 },
+];
+const TIER_SWATCH = [null, '#68c3ff', '#5ce09e', '#b983ff', '#ff647c', 'holo'];
+
+function shortName(name){
+  const clean = name.replace(/\s*\([^)]*\)/g, '').trim();
+  const words = clean.split(/\s+/);
+  if (clean.length <= 13) return clean;
+  if (words.length >= 2 && (words[0].length + words[1].length + 1) <= 13) return `${words[0]} ${words[1]}`;
+  const last = words[words.length - 1];
+  if (words[0].length > 10 && last.length <= 11) return last;
+  return words[0].split('-')[0];
+}
+
+function pickFiveRandomStickers(){
+  const pool = [...STICKER_CATALOG];
+  for (let i = pool.length - 1; i > 0; i--){
+    const j = (Math.random() * (i + 1)) | 0;
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 5).map((s, idx) => ({
+    idx,
+    tier: s.tier,
+    slug: s.id,
+    name: s.name,
+    short: shortName(s.name),
+    color: TIER_SWATCH[s.tier] || '#68c3ff',
+    x: SLOT_COORDS[idx].x,
+    z: SLOT_COORDS[idx].z,
+    size: 1.62 + (s.tier >= 5 ? 0.04 : 0),
+    yOff: 0.44,
+  }));
+}
+
+const OPTIONS = pickFiveRandomStickers();
+
+function syncSlotButtonsUI(){
+  slotBtnEls.forEach((btn, i) => {
+    const opt = OPTIONS[i];
+    const sw = btn.querySelector('.btn-swatch');
+    const lbl = btn.querySelector('.btn-lbl');
+    if (sw){
+      sw.style.background = opt.color === 'holo'
+        ? 'conic-gradient(#ffe27a,#ff9bc8,#9de0ff,#b983ff,#ffe27a)'
+        : opt.color;
+    }
+    if (lbl) lbl.textContent = `${opt.tier}★ ${opt.short}`;
+  });
+}
+syncSlotButtonsUI();
+
+// Lazy-load on hover/grab (prefetch center slot's sticker on startup!)
+const initialPrefetch = loadToy(OPTIONS[2].slug, OPTIONS[2].size).catch(() => null);
+
+/* ---------------- Clean Rounded Box Helper (Exact 2-Weight Crease Geometry!) ---------------- */
+let pidCounter = 10;
+const nextPid = () => pidCounter++;
+
+function crispBox(w, h, d, r, color, {
+  strokeScale = 0.96, shade = '#e8dff5', deepShade = '#cbbce4',
+  directShade = true, holo = false, flatFill = false, partId = nextPid(), bevelScale = 0.22
+} = {}){
+  const sh = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  const rr = Math.min(r, w * 0.495, h * 0.495);
+  sh.moveTo(x + rr, y); sh.lineTo(x + w - rr, y); sh.quadraticCurveTo(x + w, y, x + w, y + rr);
+  sh.lineTo(x + w, y + h - rr); sh.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  sh.lineTo(x + rr, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - rr);
+  sh.lineTo(x, y + rr); sh.quadraticCurveTo(x, y, x + rr, y);
+  const bev = Math.min(rr * bevelScale, d * 0.24);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.001, d - bev * 2),
+    bevelEnabled: bev > 0.002,
+    bevelThickness: bev,
+    bevelSize: bev * 0.78,
+    bevelSegments: isTouchDevice ? 4 : 7,
+    curveSegments: isTouchDevice ? 16 : 24,
+  });
+  g.translate(0, 0, -(d - bev * 2) / 2);
+  return new THREE.Mesh(g, toonMat({ color, shade, deepShade, directShade, holo, flatFill, partId, strokeScale }));
+}
+
+// Flat horizontal rounded slab (extruded along Y cleanly so top & bottom edges get razor-crisp 1.24px bevel lines!)
+function flatSlab(w, h, d, r, color, opts = {}){
+  const sh = new THREE.Shape(), x = -w / 2, z = -d / 2;
+  const rr = Math.min(r, w * 0.495, d * 0.495);
+  sh.moveTo(x + rr, z); sh.lineTo(x + w - rr, z); sh.quadraticCurveTo(x + w, z, x + w, z + rr);
+  sh.lineTo(x + w, z + d - rr); sh.quadraticCurveTo(x + w, z + d, x + w - rr, z + d);
+  sh.lineTo(x + rr, z + d); sh.quadraticCurveTo(x, z + d, x, z + d - rr);
+  sh.lineTo(x, z + rr); sh.quadraticCurveTo(x, z, x + rr, z);
+  const bev = Math.min(rr * (opts.bevelScale ?? 0.16), h * 0.22);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.001, h - bev * 2),
+    bevelEnabled: bev > 0.002,
+    bevelThickness: bev,
+    bevelSize: bev * 0.80,
+    bevelSegments: isTouchDevice ? 4 : 6,
+    curveSegments: isTouchDevice ? 18 : 26,
+  });
+  g.translate(0, 0, -(h - bev * 2) / 2);
+  g.rotateX(-Math.PI / 2);
+  return new THREE.Mesh(g, toonMat({
+    color,
+    shade: opts.shade ?? '#f0be43',
+    deepShade: opts.deepShade ?? '#d49a22',
+    directShade: opts.directShade ?? true,
+    holo: opts.holo ?? false,
+    flatFill: opts.flatFill ?? false,
+    partId: opts.partId ?? nextPid(),
+    strokeScale: opts.strokeScale ?? 0.96,
+  }));
+}
+
+/* ---------------- Root Assembly & Soft Studio Contact Shadow ---------------- */
+const root = new THREE.Group();
+mainScene.add(root);
+const overlayRoot = new THREE.Group();
+overlayScene.add(overlayRoot);
+
+const hoverShadow = makeHoverShadow(6.8, 3.6, -1.86);
+bgScene.add(hoverShadow);
+
+/* ---------------- 1. BUTTER-YELLOW BASE FRAME + CREAM DECK + 5 RECESSED WELLS & INDICATOR PILLS ---------------- */
+const CAB_W = 4.64, CAB_D = 3.16;
+const PX = 2.16, PZ = 1.42;
+const Y_BASE = -1.45;
+const Y_DECK = -1.21;
+const Y_TOP  = +1.82;
+const Y_RAIL = +1.58;
+
+const cabinetGroup = new THREE.Group();
+root.add(cabinetGroup);
+
+// Butter-Yellow outer base tray slab (top face at y = -1.28, bottom at y = -1.62)
+const baseFrame = flatSlab(CAB_W, 0.34, CAB_D, 0.26, '#ffe27a', {
+  shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.14, strokeScale: 0.98
+});
+baseFrame.position.set(0, Y_BASE, 0);
+cabinetGroup.add(baseFrame);
+
+// Inset Cream inner deck (top surface at y = -1.21, leaving front yellow bezel strip for the 5 rarity indicator pills!)
+const trayDeck = flatSlab(CAB_W - 0.36, 0.14, CAB_D - 0.56, 0.16, '#fff8ee', {
+  shade: '#e8dff5', deepShade: '#cbbce4', bevelScale: 0.12, strokeScale: 0.90
+});
+trayDeck.position.set(0, Y_DECK - 0.07, -0.11);
+cabinetGroup.add(trayDeck);
+
+// 5 Recessed Circular Capsule Wells + Interactive Target Rings + Front Bezel Indicator Pills
+const WELL_R = 0.45;
+const CAP_R  = 0.42;
+const CAP_REST_Y = Y_DECK + 0.36; // Seated cleanly inside each circular well!
+
+const wellRings = [];
+const bezelPills = [];
+const pickTargets = []; // Raycastable meshes tagged with userData.slotIdx
+
+OPTIONS.forEach((opt, i) => {
+  // Warm cream recessed circular socket sitting flush on trayDeck (crisp 1.24px circular rim!)
+  const wellMat = toonMat({ color: '#e9dbc6', flatFill: true, partId: nextPid(), strokeScale: 0.80 });
+  const well = new THREE.Mesh(new THREE.CylinderGeometry(WELL_R, WELL_R, 0.024, 44), wellMat);
+  well.position.set(opt.x, Y_DECK + 0.006, opt.z);
+  well.userData.slotIdx = i;
+  cabinetGroup.add(well);
+  pickTargets.push(well);
+
+  // Subtle target glow ring right around the socket (pops brightly when hovered!)
+  const ringCol = opt.color === 'holo' ? '#ffe27a' : opt.color;
+  const ringMat = toonMat({
+    color: ringCol, flatFill: true, holo: opt.color === 'holo',
+    partId: nextPid(), strokeScale: 0.72
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(WELL_R + 0.045, 0.026, 12, 44), ringMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(opt.x, Y_DECK + 0.024, opt.z);
+  ring.scale.setScalar(0.001);
+  ring.visible = false;
+  cabinetGroup.add(ring);
+  wellRings.push(ring);
+
+  // Color-coded front bezel indicator pill along the front butter-yellow rim (crisp 90° flat cap -> zero bevel dots!)
+  const pillX = -1.40 + i * 0.70;
+  const pillMesh = flatSlab(0.48, 0.085, 0.17, 0.075, ringCol, {
+    flatFill: true, holo: opt.color === 'holo', bevelScale: 0.0, strokeScale: 0.80
+  });
+  pillMesh.position.set(pillX, Y_BASE + 0.19, +1.37);
+  pillMesh.userData.slotIdx = i;
+  cabinetGroup.add(pillMesh);
+  bezelPills.push({ mesh: pillMesh, baseY: Y_BASE + 0.19 });
+  pickTargets.push(pillMesh);
+});
+
+/* ---------------- 2. FOUR BUBBLEGUM-PINK CORNER PILLARS + FOOT SOCKETS + FINIAL CAPS ---------------- */
+const pillarMat = toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, strokeScale: 0.96 });
+const pillarGeo = new THREE.CylinderGeometry(0.155, 0.155, Y_TOP - (Y_BASE + 0.12), 36);
+const footGeo   = new THREE.CylinderGeometry(0.215, 0.215, 0.42, 36);
+const capGeo    = new THREE.SphereGeometry(0.215, 32, 22);
+
+const CORNERS = [
+  [-PX, -PZ], [+PX, -PZ], [-PX, +PZ], [+PX, +PZ]
+];
+CORNERS.forEach(([cx, cz]) => {
+  const pidP = nextPid(), pidF = nextPid(), pidC = nextPid();
+  const post = new THREE.Mesh(pillarGeo, pillarMat.clone());
+  post.material.uniforms.partId.value = pidP;
+  post.position.set(cx, (Y_TOP + (Y_BASE + 0.12)) * 0.5, cz);
+
+  const foot = new THREE.Mesh(footGeo, pillarMat.clone());
+  foot.material.uniforms.partId.value = pidF;
+  foot.position.set(cx, Y_BASE + 0.01, cz);
+
+  const finial = new THREE.Mesh(capGeo, pillarMat.clone());
+  finial.material.uniforms.partId.value = pidC;
+  finial.position.set(cx, Y_TOP, cz);
+
+  cabinetGroup.add(post, foot, finial);
+});
+
+/* ---------------- 3. DUAL-AXIS YELLOW & PINK 3D GANTRY CRANE + 3-PRONG MECHANICAL CLAW ---------------- */
+// Fixed Left & Right Side Rails + Rear Tie-Rail (Butter-Yellow, cleanly open across the front!)
+const sideRailL = crispBox(0.18, 0.20, PZ * 2 - 0.14, 0.05, '#ffe27a', { shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.16, strokeScale: 0.92 });
+sideRailL.position.set(-PX, Y_RAIL, 0);
+const sideRailR = crispBox(0.18, 0.20, PZ * 2 - 0.14, 0.05, '#ffe27a', { shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.16, strokeScale: 0.92 });
+sideRailR.position.set(+PX, Y_RAIL, 0);
+const backRail = crispBox(PX * 2 - 0.14, 0.20, 0.18, 0.05, '#ffe27a', { shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.16, strokeScale: 0.92 });
+backRail.position.set(0, Y_RAIL, -PZ);
+cabinetGroup.add(sideRailL, sideRailR, backRail);
+
+// Moving Z-Axis Bridge Crossbeam (slides front-to-back along the two yellow side rails!)
+const gantryBridge = new THREE.Group();
+gantryBridge.position.set(0, Y_RAIL + 0.06, 0);
+cabinetGroup.add(gantryBridge);
+
+const crossBeam = crispBox(PX * 2 - 0.12, 0.20, 0.20, 0.05, '#ffe27a', { shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.16, strokeScale: 0.92 });
+gantryBridge.add(crossBeam);
+
+// Sleek pink slider end-blocks hugging the left & right side rails cleanly
+const sliderL = crispBox(0.28, 0.26, 0.30, 0.07, '#ff9bc8', { shade: '#e874ad', deepShade: '#c7548f', bevelScale: 0.18, strokeScale: 0.88 });
+sliderL.position.set(-PX, -0.04, 0);
+const sliderR = crispBox(0.28, 0.26, 0.30, 0.07, '#ff9bc8', { shade: '#e874ad', deepShade: '#c7548f', bevelScale: 0.18, strokeScale: 0.88 });
+sliderR.position.set(+PX, -0.04, 0);
+gantryBridge.add(sliderL, sliderR);
+
+// Moving X-Axis Pink Trolley Sleeve (slides left-to-right along crossBeam!)
+const gantryTrolley = new THREE.Group();
+gantryBridge.add(gantryTrolley);
+
+const trolleyBlock = crispBox(0.56, 0.42, 0.44, 0.10, '#ff9bc8', { shade: '#e874ad', deepShade: '#c7548f', bevelScale: 0.20, strokeScale: 0.94 });
+gantryTrolley.add(trolleyBlock);
+
+// Pendulum Pivot hanging directly beneath trolleyBlock (tilts realistically from gantry acceleration!)
+const clawPendulum = new THREE.Group();
+clawPendulum.position.set(0, -0.19, 0);
+gantryTrolley.add(clawPendulum);
+
+// Telescoping Cream Drop Rod (unit cylinder scaled dynamically so it stays 100% connected from trolley to claw hub!)
+const dropRod = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.062, 0.062, 1.0, 24),
+  toonMat({ color: '#fff8ee', shade: '#e5dbf4', deepShade: '#c5b7e0', directShade: true, partId: nextPid(), strokeScale: 0.86 })
+);
+dropRod.position.y = -0.25;
+clawPendulum.add(dropRod);
+
+// Articulated Yellow Claw Motor Head + Front Pink Rivet + 3 Curved Arcade Prongs!
+const clawHead = new THREE.Group();
+clawPendulum.add(clawHead);
+
+const clawHub = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.26, 0.29, 0.42, 40),
+  toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.94 })
+);
+clawHead.add(clawHub);
+
+const clawRivet = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.088, 0.088, 0.09, 28),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.82 })
+);
+clawRivet.rotation.x = Math.PI / 2;
+clawRivet.position.set(0, -0.02, 0.27);
+clawHead.add(clawRivet);
+
+// Build curved crescent arcade prong geometry (hugging CAP_R=0.42 cleanly when jawOpen=0, opening wide when jawOpen=1!)
+function makeProngGeo(){
+  const sh = new THREE.Shape();
+  // Local coords relative to hinge pivot at (0, 0), extending outward (+X) and down (-Y):
+  sh.moveTo(-0.04,  0.04);
+  sh.quadraticCurveTo(0.24,  0.02, 0.34, -0.28);
+  sh.quadraticCurveTo(0.39, -0.50, 0.25, -0.70);
+  sh.quadraticCurveTo(0.20, -0.76, 0.14, -0.71);
+  sh.quadraticCurveTo(0.11, -0.66, 0.16, -0.60);
+  sh.quadraticCurveTo(0.26, -0.46, 0.23, -0.28);
+  sh.quadraticCurveTo(0.17, -0.10, -0.04, -0.07);
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: 0.088, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012,
+    bevelSegments: 3, curveSegments: 22
+  });
+  g.translate(0, 0, -0.044);
+  return g;
+}
+
+const prongGeo = makeProngGeo();
+const prongPivots = [];
+// Oriented at -24° (front-right), +204° (front-left), and +90° (rear) -> iconic Concept A silhouette with 100% clear front mascot view!
+const PRONG_ANGLES = [-0.42, Math.PI + 0.42, Math.PI * 0.5];
+PRONG_ANGLES.forEach(ang => {
+  const holder = new THREE.Group();
+  holder.rotation.y = ang;
+  clawHead.add(holder);
+
+  const pivot = new THREE.Group();
+  pivot.position.set(0.21, -0.14, 0);
+  holder.add(pivot);
+
+  const prong = new THREE.Mesh(
+    prongGeo,
+    toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.88 })
+  );
+  pivot.add(prong);
+
+  // Cute pink gripper pad cushioning the inner claw tip!
+  const pad = new THREE.Mesh(
+    new THREE.SphereGeometry(0.064, 18, 14),
+    toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.76 })
+  );
+  pad.position.set(0.185, -0.68, 0);
+  pivot.add(pad);
+
+  prongPivots.push(pivot);
+});
+
+/* ---------------- 4. CRYSTAL-CLEAR BABY-BLUE ACRYLIC GLASS ENCLOSURE WALLS ---------------- */
+{
+  const glassTop = Y_RAIL - 0.11;
+  const glassBot = Y_DECK + 0.02;
+  const glassH = glassTop - glassBot;
+  const glassY = (glassTop + glassBot) * 0.5;
+  const wallW  = PX * 2 - 0.34; // Seated strictly BETWEEN the inner edges of the 4 pink corner pillars!
+  const wallD  = PZ * 2 - 0.34;
+
+  const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(wallW, glassH), backSideGlassMat);
+  backGlass.position.set(0, glassY, -PZ);
+  backGlass.renderOrder = 1;
+
+  const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(wallD, glassH), backSideGlassMat);
+  leftGlass.rotation.y = Math.PI / 2;
+  leftGlass.position.set(-PX, glassY, 0);
+  leftGlass.renderOrder = 1;
+
+  const rightGlass = new THREE.Mesh(new THREE.PlaneGeometry(wallD, glassH), backSideGlassMat);
+  rightGlass.rotation.y = -Math.PI / 2;
+  rightGlass.position.set(+PX, glassY, 0);
+  rightGlass.renderOrder = 1;
+
+  const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(wallW, glassH), frontGlassMat);
+  frontGlass.position.set(0, glassY, +PZ);
+  frontGlass.renderOrder = 2;
+
+  overlayRoot.add(backGlass, leftGlass, rightGlass, frontGlass);
+}
+
+/* ---------------- 5. FIVE SPLIT 3D RARITY CAPSULES (Each Independently Pickable & Poppable!) ---------------- */
+const capsules = OPTIONS.map((opt, i) => {
+  const cap = makeSplitCapsule(CAP_R, 0.94);
+  styleSplitCapsule(cap, opt.tier, { splitPids: false });
+  cap.g.position.set(opt.x, CAP_REST_Y, opt.z);
+  cap.g.traverse(o => { if (o.isMesh) { o.userData.slotIdx = i; pickTargets.push(o); } });
+  cabinetGroup.add(cap.g);
+  return {
+    opt, cap,
+    pos: new THREE.Vector3(opt.x, CAP_REST_Y, opt.z),
+    hoverLift: 0,
+    squash: 0,
+    squashVel: 0,
+    openT: 0, openVel: 0,
+    returning: false,
+    retT: 0,
+    retFrom: new THREE.Vector3(),
+  };
+});
+
+/* ---------------- Claw Machine Physics & Dropdown State Machine ---------------- */
+// Phases: 'idle' | 'aiming' | 'dropping' | 'grabbing' | 'lifting' | 'revealed'
+const CLAW_HOME_DROP   = 0.56;  // Claw hub Y = Y_RAIL + 0.06 - 0.19 - 0.56 = +0.89
+const CLAW_GRAB_DROP   = 1.68;  // Claw hub Y = +1.45 - 1.68 = -0.23 -> gripped capsule at -0.23 - 0.62 = -0.85 == CAP_REST_Y!
+const CLAW_LIFT_DROP   = 0.52;  // Hoisted showcase: claw hub Y = +0.93 -> capsule at +0.31!
+const CLAW_REVEAL_DROP = 0.14;  // Retracted cleanly up once popped so prongs frame open capsule without crowding mascot!
+
+const BRIDGE_TOP_Y = Y_RAIL + 0.06 - 0.19; // +1.45 (pendulum pivot Y in cabinetGroup space)
+const GRIP_OFFSET_Y = 0.62;
+
+let dropdownOpen = true;
+let drawerT = 1, drawerVel = 0;
+
+let phase = 'idle';
+let phaseT = 0;
+let hoveredSlot = -1;
+let targetSlot = 2;    // Gantry starts poised cheerfully over center 3★ Sir Quacks!
+let activeSlot = -1;   // Slot currently gripped or revealed
+let selectedSlot = -1; // Committed dropdown value
+
+// Dual-axis XY gantry kinematics + spring pendulum sway
+let gx = 0, gz = 0.25, gvx = 0, gvz = 0;
+let dropLen = CLAW_HOME_DROP;
+let dropStart = CLAW_HOME_DROP, dropTarget = CLAW_HOME_DROP;
+let jawOpen = 0.58, jawTarget = 0.58;
+let swayX = 0, swayZ = 0, swayVx = 0, swayVz = 0;
+
+// Popped 180-frame mascot showcase state
+const prize = {
+  active: false,
+  slotIdx: -1,
+  rec: null,
+  toyPop: 0, toyPopVel: 0,
+  spinAngle: 0, spinVel: 0,
+  poppedAge: 0,
+  bounce: 0,
+  hovered: false,
+};
+
+let tClock = 0;
+let shake = 0;
+let ptrNdcX = 0, ptrNdcY = 0;
+
+function updateTriggerUI({ bump = false } = {}){
+  triggerWrap.classList.toggle('closed', !dropdownOpen);
+  triggerBtn.setAttribute('aria-expanded', String(dropdownOpen));
+  hudEl.classList.toggle('dimmed', !dropdownOpen);
+
+  if (selectedSlot >= 0){
+    const opt = OPTIONS[selectedSlot];
+    const T = TIERS[opt.tier];
+    trigTitle.textContent = opt.name;
+    trigTag.textContent = T.tag;
+    trigTag.style.background = opt.color === 'holo' ? '#fff8ee' : T.tagBg;
+    trigDot.classList.toggle('holo-dot', opt.color === 'holo');
+    if (opt.color !== 'holo') trigDot.style.background = opt.color;
+    triggerBtn.classList.toggle('holo', opt.tier === 5);
+  } else {
+    trigTitle.textContent = 'Choose Mascot';
+    trigTag.textContent = '';
+    trigDot.classList.remove('holo-dot');
+    trigDot.style.background = '#ffe27a';
+    triggerBtn.classList.remove('holo');
+  }
+  if (bump){
+    triggerBtn.classList.remove('bump');
+    void triggerBtn.offsetWidth;
+    triggerBtn.classList.add('bump');
+  }
+}
+
+function updateStatusUI(){
+  slotBtnEls.forEach((b, i) => b.classList.toggle('active', i === selectedSlot));
+
+  if (phase === 'aiming' || phase === 'dropping' || phase === 'grabbing' || phase === 'lifting'){
+    const opt = OPTIONS[activeSlot >= 0 ? activeSlot : targetSlot];
+    const T = TIERS[opt.tier];
+    pillDot.classList.add('pulse');
+    pillDot.style.background = opt.color === 'holo' ? '#a6e4ff' : opt.color;
+    statusPill.classList.toggle('holo', opt.tier === 5);
+    statusPill.style.background = opt.tier === 5 ? '' : T.tagBg;
+    const verb = phase === 'dropping' ? 'DROPPING CLAW' : phase === 'grabbing' ? 'GRIPPING' : phase === 'lifting' ? 'HOISTING' : 'AIMING';
+    statusText.textContent = `${verb} · ${opt.tier}★ ${opt.name.toUpperCase()}…`;
+    hintText.textContent = '2-axis gantry locks on, grabs, and hoists your mascot!';
+  } else if (prize.active && selectedSlot >= 0){
+    const opt = OPTIONS[selectedSlot];
+    const T = TIERS[opt.tier];
+    pillDot.classList.remove('pulse');
+    pillDot.style.background = opt.color === 'holo' ? '#a6e4ff' : opt.color;
+    statusPill.classList.toggle('holo', opt.tier === 5);
+    statusPill.style.background = opt.tier === 5 ? '' : T.tagBg;
+    statusText.textContent = `SELECTED · ${opt.tier}★ ${opt.name.toUpperCase()} ★`;
+    hintText.textContent = 'Tap mascot to bounce · Click another capsule to switch · Click top pill to close';
+  } else if (hoveredSlot >= 0){
+    const opt = OPTIONS[hoveredSlot];
+    const T = TIERS[opt.tier];
+    pillDot.classList.add('pulse');
+    pillDot.style.background = opt.color === 'holo' ? '#a6e4ff' : opt.color;
+    statusPill.classList.toggle('holo', opt.tier === 5);
+    statusPill.style.background = opt.tier === 5 ? '' : '#ffffff';
+    statusText.textContent = `AIMING · ${opt.tier}★ ${opt.name.toUpperCase()} — CLICK TO GRAB!`;
+    hintText.textContent = 'Hover glides the 2-axis gantry · Click any capsule to drop & grab';
+  } else {
+    pillDot.classList.remove('pulse');
+    pillDot.style.background = '#68c3ff';
+    statusPill.classList.remove('holo');
+    statusPill.style.background = '#ffffff';
+    statusText.textContent = 'HOVER TO AIM CLAW · CLICK CAPSULE TO PICK ★';
+    hintText.textContent = 'Hover glides the 2-axis gantry · Click any capsule to drop & grab · Arrows / Enter / Esc supported';
+  }
+}
+
+function hidePrizeMascot(){
+  if (prize.rec) prize.rec.mesh.visible = false;
+  prize.active = false;
+  prize.slotIdx = -1;
+  prize.toyPop = 0;
+  prize.toyPopVel = 0;
+  prize.hovered = false;
+}
+
+function returnActiveCapsuleToWell({ withAudio = true } = {}){
+  if (activeSlot < 0) return;
+  const c = capsules[activeSlot];
+  hidePrizeMascot();
+  c.openT = 0; c.openVel = 0;
+  c.returning = true;
+  c.retT = 0;
+  c.retFrom.copy(c.pos);
+  if (withAudio) ClawSound.returnDrop(c.opt.x / 2.2);
+  activeSlot = -1;
+}
+
+function startGrabSequence(slotIdx){
+  if (slotIdx < 0 || slotIdx >= OPTIONS.length) return;
+  loadToy(OPTIONS[slotIdx].slug, OPTIONS[slotIdx].size).catch(() => {});
+  if (!dropdownOpen){
+    setDropdownOpen(true, { withAudio: true });
+  }
+  // If tapping the already revealed slot, give it a happy bounce instead of re-grabbing!
+  if (phase === 'revealed' && activeSlot === slotIdx && prize.active){
+    bounceRevealedToy();
+    return;
+  }
+  // Return any previously lifted/popped capsule smoothly to its circular well!
+  if (activeSlot >= 0 && activeSlot !== slotIdx){
+    returnActiveCapsuleToWell({ withAudio: true });
+  } else if (activeSlot === slotIdx && phase !== 'idle'){
+    return;
+  }
+
+  targetSlot = slotIdx;
+  activeSlot = slotIdx;
+  capsules[slotIdx].returning = false;
+  phase = 'aiming';
+  phaseT = 0;
+  jawTarget = 0.92;
+  ClawSound.clawOpen(OPTIONS[slotIdx].x / 2.2);
+  updateStatusUI();
+}
+
+function triggerMidAirPop(slotIdx){
+  const opt = OPTIONS[slotIdx];
+  const T = TIERS[opt.tier];
+  const c = capsules[slotIdx];
+
+  phase = 'revealed';
+  phaseT = 0;
+  selectedSlot = slotIdx;
+  jawTarget = 1.05;
+  dropTarget = CLAW_REVEAL_DROP;
+
+  // Compute exact world position of popped capsule for FX burst!
+  const wp = new THREE.Vector3();
+  c.cap.g.getWorldPosition(wp);
+  const ox = wp.x, oy = wp.y + 0.10, oz = wp.z + 0.25;
+
+  ClawSound.pop(opt.tier, opt.x / 2.2);
+  shake = Math.max(shake, opt.tier >= 5 ? 0.34 : opt.tier >= 3 ? 0.18 : 0.09);
+
+  // Escalating 1★..5★ Capsule Club Sakuga Burst!
+  const burstScale = 0.72 + opt.tier * 0.16;
+  const colHex = opt.color === 'holo' ? '#ff9bc8' : opt.color;
+  fx.burst(fx.smoke, 6 + opt.tier * 2, { origin: [ox, oy, oz - 0.15], speed: 2.0 + opt.tier * 0.4, colors: ['#ffffff', '#fff8ee', ...T.fx.slice(0, 2)], up: 0.9, life: 0.65, size: 0.95 * burstScale, ringR: 0.22 });
+  fx.burst(fx.kira, 10 + opt.tier * 4, { origin: [ox, oy + 0.15, oz + 0.25], speed: 3.1 + opt.tier * 0.55, colors: T.fx, up: 1.4, life: 0.95, size: 0.82, ringR: 0.18 });
+  fx.burst(fx.confetti, 14 + opt.tier * 7, { origin: [ox, oy + 0.20, oz + 0.28], speed: 3.6 + opt.tier * 0.6, colors: T.fx, up: 2.2, life: 1.25, size: 0.85, ringR: 0.16 });
+  if (opt.tier >= 3){
+    fx.spawnWave({ x: ox, y: oy, z: -0.35, color: colHex, holo: opt.tier === 5, maxScale: 2.4 + opt.tier * 0.35, dur: 520, thick: 0.11 });
+    fx.spawnBurst({ x: ox, y: oy, z: -0.30, color: colHex, holo: opt.tier === 5, spikes: 12 + opt.tier * 2, maxScale: 1.8 + opt.tier * 0.32, dur: 460 });
+  }
+  if (opt.tier === 5){
+    fx.triggerFissure({ x: ox, y: oy, color: '#ff9bc8', holo: true, dur: 300, peak: 0.88 });
+    fx.burst(fx.streaks, 18, { origin: [ox, oy, oz - 0.10], speed: 6.8, colors: T.fx, up: 0.3, life: 0.42, size: 1.15, ringR: 0.14 });
+  }
+
+  // Reveal spinning 180-frame toy cleanly!
+  c.openVel = 9.5;
+  prize.active = true;
+  prize.slotIdx = slotIdx;
+  prize.toyPop = 0.06;
+  prize.toyPopVel = 10.5;
+  prize.spinAngle = 0;
+  prize.spinVel = 0;
+  prize.poppedAge = 0;
+  prize.bounce = 0.45;
+  prize.rec = toyCache.get(opt.slug) || null;
+  if (!prize.rec){
+    loadToy(opt.slug, opt.size).then(rec => {
+      if (prize.active && prize.slotIdx === slotIdx) prize.rec = rec;
+    }).catch(() => {});
+  }
+
+  updateTriggerUI({ bump: true });
+  updateStatusUI();
+  emitComponentEvent('claw', 'select', {
+    slot: slotIdx,
+    id: opt.slug,
+    name: opt.name,
+    tier: opt.tier,
+  });
+}
+
+function bounceRevealedToy(){
+  if (!prize.active || prize.slotIdx < 0) return;
+  const opt = OPTIONS[prize.slotIdx];
+  const T = TIERS[opt.tier];
+  prize.bounce = 1.0;
+  prize.spinVel = Math.max(prize.spinVel, 3.2);
+  ClawSound.toyBounce(opt.tier, opt.x / 2.2);
+  const wp = new THREE.Vector3();
+  capsules[prize.slotIdx].cap.g.getWorldPosition(wp);
+  fx.burst(fx.kira, 10, { origin: [wp.x, wp.y + 0.55, wp.z + 0.4], speed: 2.8, colors: T.fx, up: 1.5, life: 0.72, size: 0.78, ringR: 0.15 });
+}
+
+function setDropdownOpen(open, { withAudio = true } = {}){
+  const next = !!open;
+  if (next === dropdownOpen) return;
+  dropdownOpen = next;
+  if (withAudio){
+    if (dropdownOpen) ClawSound.drawerOpen();
+    else ClawSound.drawerClose();
+  }
+  if (!dropdownOpen){
+    ClawSound.setGantryGlide(0, 0);
+    if (prize.rec) prize.rec.mesh.visible = false;
+  }
+  updateTriggerUI({ bump: true });
+  updateStatusUI();
+}
+
+/* ---------------- Pointer Raycasting, Hover Aiming & Keyboard A11y ---------------- */
+const raycaster = new THREE.Raycaster();
+const ptrNdc = new THREE.Vector2();
+const _toyWp = new THREE.Vector3();
+const _projV = new THREE.Vector3();
+
+function hitTestToy(clientX, clientY){
+  if (!dropdownOpen || !prize.active || !prize.rec || !prize.rec.mesh.visible) return false;
+  prize.rec.mesh.getWorldPosition(_toyWp);
+  _projV.copy(_toyWp).project(camera);
+  const sx = (_projV.x * 0.5 + 0.5) * innerWidth;
+  const sy = (0.5 - _projV.y * 0.5) * innerHeight;
+  return Math.hypot(clientX - sx, clientY - sy) < Math.min(innerWidth, innerHeight) * 0.13;
+}
+
+function hitTestSlot(clientX, clientY){
+  if (!dropdownOpen) return -1;
+  ptrNdc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ptrNdc, camera);
+  const hits = raycaster.intersectObjects(pickTargets, false);
+  for (const h of hits){
+    const idx = h.object.userData.slotIdx;
+    if (typeof idx === 'number') return idx;
+  }
+  return -1;
+}
+
+function setHoveredSlot(idx, { withAudio = true } = {}){
+  if (idx === hoveredSlot) return;
+  hoveredSlot = idx;
+  if (idx >= 0){
+    loadToy(OPTIONS[idx].slug, OPTIONS[idx].size).catch(() => {});
+    if (phase === 'idle' || phase === 'revealed'){
+      // Smoothly glide the XY gantry over the hovered capsule!
+      if (phase === 'idle') targetSlot = idx;
+    }
+    if (withAudio) ClawSound.hoverTick(idx, OPTIONS[idx].x / 2.2);
+  }
+  updateStatusUI();
+}
+
+canvas.addEventListener('pointermove', e => {
+  ptrNdcX = (e.clientX / innerWidth) * 2 - 1;
+  ptrNdcY = -(e.clientY / innerHeight) * 2 + 1;
+  if (!dropdownOpen){ canvas.style.cursor = 'default'; return; }
+  const overToy = hitTestToy(e.clientX, e.clientY);
+  prize.hovered = overToy;
+  const slot = overToy ? -1 : hitTestSlot(e.clientX, e.clientY);
+  setHoveredSlot(slot, { withAudio: true });
+  canvas.style.cursor = (overToy || slot >= 0) ? 'pointer' : 'default';
+});
+
+canvas.addEventListener('pointerleave', () => {
+  prize.hovered = false;
+  setHoveredSlot(-1, { withAudio: false });
+});
+
+canvas.addEventListener('pointerdown', e => {
+  if (!dropdownOpen) return;
+  unlockAudio();
+  if (hitTestToy(e.clientX, e.clientY)){
+    bounceRevealedToy();
+    return;
+  }
+  const slot = hitTestSlot(e.clientX, e.clientY);
+  if (slot >= 0) startGrabSequence(slot);
+});
+
+triggerBtn.addEventListener('click', () => {
+  unlockAudio();
+  setDropdownOpen(!dropdownOpen, { withAudio: true });
+});
+
+slotBtnEls.forEach(btn => {
+  const idx = Number(btn.dataset.slot);
+  btn.addEventListener('pointerenter', () => {
+    if (dropdownOpen && phase === 'idle'){
+      targetSlot = idx;
+      setHoveredSlot(idx, { withAudio: true });
+    }
+  });
+  btn.addEventListener('click', () => {
+    unlockAudio();
+    startGrabSequence(idx);
+  });
+});
+
+soundBtn.addEventListener('click', () => {
+  unlockAudio();
+  const next = !ClawSound.enabled;
+  ClawSound.setEnabled(next);
+  soundBtn.classList.toggle('sound-on', next);
+  soundBtn.classList.toggle('sound-off', !next);
+  soundBtn.setAttribute('aria-pressed', String(next));
+  soundBtn.textContent = next ? '🔊 Sound' : '🔇 Muted';
+});
+
+function shuffleClawTray(){
+  unlockAudio();
+  if (prize.rec) prize.rec.mesh.visible = false;
+  prize.active = false; prize.slotIdx = -1; prize.toyPop = 0;
+  activeSlot = -1; selectedSlot = -1; hoveredSlot = -1;
+  phase = 'idle'; phaseT = 0;
+  dropTarget = CLAW_HOME_DROP; jawTarget = 0.58;
+  const nextOpts = pickFiveRandomStickers();
+  nextOpts.forEach((nOpt, i) => {
+    Object.assign(OPTIONS[i], nOpt);
+    const c = capsules[i];
+    c.openT = 0; c.openVel = 0; c.returning = false;
+    c.pos.set(nOpt.x, CAP_REST_Y, nOpt.z);
+    c.squash = 0; c.squashVel = -5.5 - Math.random() * 2.5;
+    styleSplitCapsule(c.cap, nOpt.tier, { splitPids: false });
+    const ringCol = nOpt.color === 'holo' ? '#a6e4ff' : nOpt.color;
+    const isHolo = nOpt.color === 'holo';
+    wellRings[i].material.uniforms.color.value.set(ringCol);
+    wellRings[i].material.uniforms.holo.value = isHolo ? 1.0 : 0.0;
+    bezelPills[i].mesh.material.uniforms.color.value.set(ringCol);
+    bezelPills[i].mesh.material.uniforms.holo.value = isHolo ? 1.0 : 0.0;
+  });
+  syncSlotButtonsUI();
+  updateTriggerUI(false);
+  updateStatusUI();
+  ClawSound.hoverTick(2, 0);
+}
+shuffleBtn.addEventListener('click', shuffleClawTray);
+
+addEventListener('keydown', e => {
+  if (e.key === 'm' || e.key === 'M'){ soundBtn.click(); return; }
+  if (e.key === 'Escape' && dropdownOpen){ setDropdownOpen(false, { withAudio: true }); return; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown'){
+    e.preventDefault();
+    if (!dropdownOpen) setDropdownOpen(true, { withAudio: true });
+    const next = ((hoveredSlot >= 0 ? hoveredSlot : targetSlot) + 1) % OPTIONS.length;
+    targetSlot = next;
+    if (phase === 'revealed'){ returnActiveCapsuleToWell({ withAudio: true }); phase = 'idle'; }
+    setHoveredSlot(next, { withAudio: true });
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if (!dropdownOpen) setDropdownOpen(true, { withAudio: true });
+    const next = ((hoveredSlot >= 0 ? hoveredSlot : targetSlot) + OPTIONS.length - 1) % OPTIONS.length;
+    targetSlot = next;
+    if (phase === 'revealed'){ returnActiveCapsuleToWell({ withAudio: true }); phase = 'idle'; }
+    setHoveredSlot(next, { withAudio: true });
+  } else if (e.key === 'Enter' || e.key === ' '){
+    if (document.activeElement === triggerBtn || document.activeElement?.classList.contains('btn')) return;
+    e.preventDefault();
+    if (!dropdownOpen) setDropdownOpen(true, { withAudio: true });
+    else startGrabSequence(hoveredSlot >= 0 ? hoveredSlot : targetSlot);
+  }
+});
+
+/* ---------------- Main 60fps Animation Loop ---------------- */
+let lastT = performance.now();
+let fpsSmooth = 60;
+const _wp = new THREE.Vector3();
+
+const isCanvasActive = watchCanvasActive(canvas, () => requestAnimationFrame(frame));
+function frame(now){
+  if (!isCanvasActive()) return;
+  const rawDt = Math.max(0, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  const dt = window.__freeze ? 0 : rawDt;
+  if (rawDt > 0.001) fpsSmooth += (1 / rawDt - fpsSmooth) * 0.08;
+  tClock += dt;
+  holoTime.value += dt;
+
+  drainOneGpuUpload();
+
+  // 1. Dropdown Open/Collapse Spring Transform
+  if (!window.__freeze){
+    const dTgt = dropdownOpen ? 1 : 0;
+    drawerVel += (dTgt - drawerT) * 190 * dt;
+    drawerVel *= Math.exp(-15.5 * dt);
+    drawerT = Math.max(0, Math.min(1.12, drawerT + drawerVel * dt));
+  }
+  const visScale = Math.max(0.001, drawerT);
+  const drawerVis = drawerT > 0.02;
+  root.visible = drawerVis;
+  overlayRoot.visible = drawerVis;
+  hoverShadow.visible = drawerVis;
+
+  // 2. Gentle Elevated 3/4 Turntable Breathe + Pointer Parallax (Exact Concept A Iconic Angle + Live 3D Depth!)
+  const baseYaw = 0.34; // +19.5° matching Concept A!
+  const breathYaw = (window.__freeze || prefersReducedMotion) ? 0 : Math.sin(tClock * 0.72) * 0.11;
+  const ptrYaw = (window.__freeze || prefersReducedMotion) ? 0 : ptrNdcX * 0.075;
+  const yaw = typeof window.__pivotOverride === 'number' ? window.__pivotOverride : (baseYaw + breathYaw + ptrYaw);
+  const bobY = (window.__freeze || prefersReducedMotion) ? 0 : Math.sin(tClock * 1.45) * 0.045;
+
+  shake *= Math.exp(-14 * dt);
+  const shX = (Math.random() - 0.5) * shake * 0.22;
+  const shY = (Math.random() - 0.5) * shake * 0.22;
+
+  const collapseY = (1 - Math.min(1, drawerT)) * 2.4;
+  root.position.set(shX, bobY + collapseY + shY, 0);
+  root.rotation.set(0, yaw, 0);
+  root.scale.setScalar(visScale);
+
+  overlayRoot.position.copy(root.position);
+  overlayRoot.rotation.copy(root.rotation);
+  overlayRoot.scale.copy(root.scale);
+  hoverShadow.scale.setScalar(visScale * (0.98 + bobY * 0.25));
+
+  // 3. Claw Machine State Machine & 2-Axis XY Gantry Kinematics
+  const tgtOpt = OPTIONS[Math.max(0, Math.min(OPTIONS.length - 1, targetSlot))];
+  // While hoisting/revealing, gently present the picked capsule toward spacious center-stage (zero pillar crowding!)
+  const showcaseCenter = (phase === 'lifting' || phase === 'revealed') && activeSlot >= 0;
+  const aimX = showcaseCenter
+    ? OPTIONS[activeSlot].x * 0.28
+    : ((phase === 'idle' && hoveredSlot >= 0) ? OPTIONS[hoveredSlot].x : tgtOpt.x);
+  const aimZ = showcaseCenter
+    ? OPTIONS[activeSlot].z * 0.20
+    : ((phase === 'idle' && hoveredSlot >= 0) ? OPTIONS[hoveredSlot].z : tgtOpt.z);
+
+  if (!window.__freeze && dropdownOpen){
+    const prevVx = gvx, prevVz = gvz;
+    const stiff = (phase === 'aiming') ? 165 : 88;
+    const damp  = (phase === 'aiming') ? 19.5 : 14.5;
+    gvx += (aimX - gx) * stiff * dt;
+    gvz += (aimZ - gz) * stiff * dt;
+    gvx *= Math.exp(-damp * dt);
+    gvz *= Math.exp(-damp * dt);
+    gx += gvx * dt;
+    gz += gvz * dt;
+
+    // Couple gantry acceleration into realistic physical pendulum sway on the hanging claw!
+    const ax = (gvx - prevVx) / Math.max(0.004, dt);
+    const az = (gvz - prevVz) / Math.max(0.004, dt);
+    swayVx += (-swayX * 56 - ax * 0.018) * dt;
+    swayVz += (-swayZ * 56 - az * 0.018) * dt;
+    swayVx *= Math.exp(-6.2 * dt);
+    swayVz *= Math.exp(-6.2 * dt);
+    swayX = Math.max(-0.32, Math.min(0.32, swayX + swayVx * dt));
+    swayZ = Math.max(-0.32, Math.min(0.32, swayZ + swayVz * dt));
+
+    // Velocity-coupled stereo stepper-motor servo glide audio!
+    const speed = Math.hypot(gvx, gvz);
+    ClawSound.setGantryGlide(speed > 0.14 ? Math.min(1, speed / 4.2) : 0, gx / 2.2);
+
+    phaseT += dt;
+    if (phase === 'aiming'){
+      dropLen += (CLAW_HOME_DROP - dropLen) * Math.min(1, dt * 14);
+      const dist = Math.hypot(aimX - gx, aimZ - gz);
+      if (dist < 0.045 || phaseT > 0.36){
+        gx = aimX; gz = aimZ; gvx = 0; gvz = 0;
+        phase = 'dropping';
+        phaseT = 0;
+        dropStart = dropLen;
+        dropTarget = CLAW_GRAB_DROP;
+        jawTarget = 0.96;
+        ClawSound.winchDown(gx / 2.2);
+        updateStatusUI();
+      }
+    } else if (phase === 'dropping'){
+      const p = Math.min(1, phaseT / 0.34);
+      const ease = p * p * (3 - 2 * p);
+      dropLen = dropStart + (dropTarget - dropStart) * ease;
+      if (p >= 1){
+        phase = 'grabbing';
+        phaseT = 0;
+        jawTarget = 0.0; // Snap 3 prongs tightly around the capsule equator!
+        ClawSound.clawGrab(gx / 2.2);
+        if (activeSlot >= 0){
+          capsules[activeSlot].squashVel = -6.5;
+          swayVx += (Math.random() - 0.5) * 0.6;
+        }
+        updateStatusUI();
+      }
+    } else if (phase === 'grabbing'){
+      if (phaseT >= 0.18){
+        phase = 'lifting';
+        phaseT = 0;
+        dropStart = dropLen;
+        dropTarget = CLAW_LIFT_DROP;
+        ClawSound.winchUp(OPTIONS[activeSlot].tier, gx / 2.2);
+        updateStatusUI();
+      }
+    } else if (phase === 'lifting'){
+      const p = Math.min(1, phaseT / 0.44);
+      const ease = 1 - Math.pow(1 - p, 2.4);
+      dropLen = dropStart + (dropTarget - dropStart) * ease;
+      // Exciting charge sparkles trailing off 4★/5★ capsules during hoist!
+      if (activeSlot >= 0 && OPTIONS[activeSlot].tier >= 4 && Math.random() < dt * 16){
+        const T = TIERS[OPTIONS[activeSlot].tier];
+        capsules[activeSlot].cap.g.getWorldPosition(_wp);
+        fx.burst(fx.kira, 1, { origin: [_wp.x + (Math.random() - 0.5) * 0.7, _wp.y + (Math.random() - 0.5) * 0.5, _wp.z + 0.35], speed: 1.4, colors: T.fx, up: 0.8, life: 0.48, size: 0.62, ringR: 0 });
+      }
+      if (p >= 1){
+        triggerMidAirPop(activeSlot);
+      }
+    } else if (phase === 'revealed'){
+      dropLen += (CLAW_REVEAL_DROP - dropLen) * Math.min(1, dt * 8.5);
+    } else {
+      // Idle
+      dropLen += (CLAW_HOME_DROP - dropLen) * Math.min(1, dt * 9.0);
+      jawTarget = hoveredSlot >= 0 ? 0.82 : 0.48;
+    }
+
+    jawOpen += (jawTarget - jawOpen) * Math.min(1, dt * 18);
+  }
+
+  // Apply 2-Axis Gantry + Telescoping Rod + Pendulum + Articulated 3-Prong Transforms
+  gantryBridge.position.z = gz;
+  gantryTrolley.position.x = gx;
+  clawPendulum.rotation.set(swayZ, 0, -swayX);
+
+  const rodLen = Math.max(0.14, dropLen - 0.14);
+  dropRod.scale.set(1, rodLen, 1);
+  dropRod.position.y = -rodLen * 0.5;
+  clawHead.position.y = -dropLen;
+
+  const jawRot = jawOpen * 0.48;
+  for (const pv of prongPivots) pv.rotation.z = jawRot;
+
+  // 4. Update 5 Capsules, Recessed Target Rings & Front Bezel Indicator Pills
+  capsules.forEach((c, i) => {
+    const isHovered = (hoveredSlot === i && dropdownOpen);
+    const isGripped = (activeSlot === i && (phase === 'grabbing' || phase === 'lifting'));
+    const isRevealed = (activeSlot === i && phase === 'revealed');
+
+    // Target well ring highlight
+    const showRing = isHovered || (activeSlot === i);
+    wellRings[i].visible = showRing;
+    const tgtRingScale = showRing ? (1.0 + Math.sin(tClock * 6.0) * 0.04) : 0.001;
+    wellRings[i].scale.setScalar(wellRings[i].scale.x + (tgtRingScale - wellRings[i].scale.x) * Math.min(1, rawDt * 16));
+
+    // Front bezel pill micro-pop when hovered or selected
+    const pillPop = (isHovered || selectedSlot === i) ? 0.045 : 0;
+    bezelPills[i].mesh.position.y += (bezelPills[i].baseY + pillPop - bezelPills[i].mesh.position.y) * Math.min(1, rawDt * 16);
+
+    if (!window.__freeze){
+      // Squash spring
+      c.squashVel += (-c.squash) * 240 * dt;
+      c.squashVel *= Math.exp(-13 * dt);
+      c.squash += c.squashVel * dt;
+
+      // Clamshell lid spring
+      const tgtOpen = isRevealed ? 1 : 0;
+      c.openVel += (tgtOpen - c.openT) * 210 * dt;
+      c.openVel *= Math.exp(-12.5 * dt);
+      c.openT = Math.max(0, Math.min(1.22, c.openT + c.openVel * dt));
+    }
+
+    if (isGripped){
+      // Ride cleanly inside the 3 claw prongs (matching pendulum sway seamlessly!)
+      const headY = BRIDGE_TOP_Y - dropLen;
+      c.pos.set(
+        gx + Math.sin(swayX) * (dropLen + GRIP_OFFSET_Y) * 0.55,
+        headY - GRIP_OFFSET_Y,
+        gz + Math.sin(swayZ) * (dropLen + GRIP_OFFSET_Y) * 0.55
+      );
+      c.cap.g.rotation.set(swayZ * 0.7, 0, -swayX * 0.7);
+    } else if (isRevealed){
+      const floatBob = window.__freeze ? 0 : Math.sin(tClock * 2.5) * 0.05;
+      const targetX = c.opt.x * 0.28;
+      const targetZ = c.opt.z * 0.20;
+      const targetY = BRIDGE_TOP_Y - CLAW_LIFT_DROP - GRIP_OFFSET_Y - 0.14 + floatBob;
+      c.pos.x += (targetX - c.pos.x) * Math.min(1, rawDt * 10);
+      c.pos.y += (targetY - c.pos.y) * Math.min(1, rawDt * 10);
+      c.pos.z += (targetZ - c.pos.z) * Math.min(1, rawDt * 10);
+      c.cap.g.rotation.set(0, 0, 0);
+    } else if (c.returning){
+      c.retT = Math.min(1, c.retT + dt * 3.4);
+      const e = c.retT * c.retT; // Gravity drop back into socket!
+      c.pos.set(
+        c.retFrom.x + (c.opt.x - c.retFrom.x) * c.retT,
+        c.retFrom.y + (CAP_REST_Y - c.retFrom.y) * e,
+        c.retFrom.z + (c.opt.z - c.retFrom.z) * c.retT
+      );
+      c.cap.g.rotation.set(0, 0, 0);
+      if (c.retT >= 1){
+        c.returning = false;
+        c.squashVel = -5.5;
+      }
+    } else {
+      // Resting gently in circular socket with cute hover micro-lift!
+      const tgtHover = isHovered ? 0.075 : 0;
+      c.hoverLift += (tgtHover - c.hoverLift) * Math.min(1, rawDt * 14);
+      c.pos.set(c.opt.x, CAP_REST_Y + c.hoverLift, c.opt.z);
+      c.cap.g.rotation.set(0, 0, isHovered ? Math.sin(tClock * 8) * 0.06 : 0);
+    }
+
+    c.cap.g.position.copy(c.pos);
+    const sq = c.squash * 0.12;
+    c.cap.g.scale.set(1 - sq * 0.65, 1 + sq, 1 - sq * 0.65);
+
+    const lid = Math.max(0, c.openT);
+    c.cap.topPivot.position.set(-0.54 * lid, lid * 0.88, -lid * 0.24);
+    c.cap.topPivot.rotation.set(-lid * 0.45, 0, 0.56 * lid);
+    c.cap.botPivot.position.set(0, 0, 0);
+    c.cap.botPivot.rotation.set(lid * 0.06, 0, 0);
+    c.cap.botMat.uniforms.partId.value = c.openT > 0.03 ? c.cap.pidBot : c.cap.pidTop;
+  });
+
+  root.updateMatrixWorld(true);
+
+  // 5. Update Popped 180-Frame Spinning Capsule Club Mascot!
+  if (prize.rec){
+    const show = dropdownOpen && drawerT > 0.45 && prize.active && prize.slotIdx >= 0;
+    if (show && !window.__freeze){
+      const c = capsules[prize.slotIdx];
+      const tgtPop = c.openT > 0.18 ? 1 : 0;
+      prize.toyPopVel += (tgtPop - prize.toyPop) * 230 * dt;
+      prize.toyPopVel *= Math.exp(-12.2 * dt);
+      prize.toyPop = Math.max(0, Math.min(1.22, prize.toyPop + prize.toyPopVel * dt));
+      prize.poppedAge += dt;
+      prize.bounce *= Math.exp(-10 * dt);
+
+      const ramp = Math.max(0, Math.min(1, (prize.poppedAge - 0.28) / 0.55));
+      const easeRamp = ramp * ramp * (3 - 2 * ramp);
+      const tgtSpin = prize.hovered ? 2.15 : (1.05 * easeRamp);
+      prize.spinVel += (tgtSpin - prize.spinVel) * Math.min(1, dt * 8.5);
+      prize.spinAngle += dt * prize.spinVel;
+    }
+    prize.rec.mesh.visible = show && prize.toyPop > 0.03;
+    if (prize.rec.mesh.visible){
+      const c = capsules[prize.slotIdx];
+      const opt = OPTIONS[prize.slotIdx];
+      c.cap.botPivot.getWorldPosition(_wp);
+      prize.rec.setAngle(prize.spinAngle);
+      const s = Math.max(0.01, prize.toyPop) * visScale * (1 + prize.bounce * 0.22 + (prize.hovered ? 0.08 : 0));
+      const waveBob = window.__freeze ? 0 : Math.sin(tClock * 3.1) * 0.04;
+      prize.rec.mesh.scale.setScalar(s);
+      prize.rec.mesh.position.set(_wp.x, _wp.y + opt.yOff * s + 0.14 + waveBob + prize.bounce * 0.24, _wp.z + 0.45);
+
+      if (!window.__freeze && Math.random() < dt * 3.5){
+        const T = TIERS[opt.tier];
+        fx.burst(fx.kira, 1, { origin: [_wp.x + (Math.random() - 0.5) * 1.1, _wp.y + 0.45 + Math.random() * 0.8, _wp.z + 0.6], speed: 0.9, colors: T.fx, up: 0.7, life: 0.82, size: 0.62, ringR: 0 });
+      }
+    }
+  }
+
+  fx.step(dt);
+
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear(true, true, false);
+  renderer.render(bgScene, camera);
+  ink.render(mainScene, camera);
+  renderer.render(overlayScene, camera);
+  renderer.render(spriteScene, camera);
+  renderer.render(fxScene, camera);
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- QA & Video Recording Hooks ---------------- */
+window.__ready = false;
+initialPrefetch.then(() => { window.__ready = true; });
+window.__sound = ClawSound;
+window.__setPivot = rad => { window.__pivotOverride = rad; };
+window.__hoverSlot = idx => { targetSlot = Math.max(0, Math.min(4, idx)); setHoveredSlot(idx, { withAudio: false }); };
+window.__selectSlot = idx => startGrabSequence(idx);
+window.__toggleOpen = open => setDropdownOpen(open, { withAudio: true });
+window.__setPose = ({ slot = 4, drop = CLAW_LIFT_DROP, jaw = 0.0, grip = true, revealed = false, center = false } = {}) => {
+  const opt = OPTIONS[slot];
+  targetSlot = slot; activeSlot = slot;
+  gx = center ? opt.x * 0.28 : opt.x;
+  gz = center ? opt.z * 0.20 : opt.z;
+  gvx = 0; gvz = 0; swayX = 0; swayZ = 0;
+  dropLen = drop; jawOpen = jaw; jawTarget = jaw;
+  if (revealed){
+    phase = 'revealed'; selectedSlot = slot;
+    capsules[slot].openT = 1; capsules[slot].openVel = 0;
+    capsules[slot].pos.set(opt.x * 0.28, BRIDGE_TOP_Y - CLAW_LIFT_DROP - GRIP_OFFSET_Y - 0.14, opt.z * 0.20);
+    prize.active = true; prize.slotIdx = slot; prize.toyPop = 1; prize.toyPopVel = 0;
+    prize.rec = toyCache.get(opt.slug) || null;
+    updateTriggerUI({ bump: false });
+  } else if (grip){
+    hidePrizeMascot();
+    phase = 'lifting';
+  } else {
+    hidePrizeMascot();
+    activeSlot = -1; phase = 'idle';
+  }
+  updateStatusUI();
+};
+window.__projectWorld = (wx, wy, wz = 0) => {
+  const v = new THREE.Vector3(wx, wy, wz).project(camera);
+  return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+};
+window.__getSlotScreen = idx => {
+  const c = capsules[idx];
+  c.cap.g.getWorldPosition(_wp);
+  return window.__projectWorld(_wp.x, _wp.y, _wp.z);
+};
+window.__getToyScreen = () => {
+  if (!prize.rec || !prize.rec.mesh.visible) return [innerWidth * 0.5, innerHeight * 0.45];
+  prize.rec.mesh.getWorldPosition(_wp);
+  return window.__projectWorld(_wp.x, _wp.y, _wp.z);
+};
+window.__getTriggerScreen = () => {
+  const r = triggerBtn.getBoundingClientRect();
+  return [r.left + r.width * 0.5, r.top + r.height * 0.5];
+};
+window.__state = () => ({
+  ready: window.__ready,
+  dropdownOpen,
+  phase,
+  hoveredSlot,
+  activeSlot,
+  selectedSlot,
+  prizeActive: prize.active,
+  prizeName: selectedSlot >= 0 ? OPTIONS[selectedSlot].name : null,
+  toysCached: toyCache.size,
+  fps: Number(fpsSmooth.toFixed(1)),
+});
+
+updateTriggerUI();
+updateStatusUI();
+window.addEventListener('message', e => {
+  if (e.data?.type === 'cc:shuffle') shuffleClawTray();
+});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

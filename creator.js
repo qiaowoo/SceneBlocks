@@ -5,27 +5,51 @@
   document.body.insertAdjacentHTML('beforeend', `
     <div class="g create-tools"><button class="voice-toggle" id="openVoice" title="语音输入" aria-label="语音输入">${mic}</button><button class="create-video" id="openCreator">${sparkle} 生成 AI 视频</button></div>
     <dialog id="creator" aria-labelledby="creatorTitle">
-      <div class="creator-head"><h2 id="creatorTitle">AI 视频创作</h2><button id="closeCreator" aria-label="关闭">✕</button></div>
-      <label class="creator-label" for="creatorReferences">参考分镜 <span id="referenceCount"></span></label>
-      <div id="creatorReferences" class="creator-references"></div>
+      <div class="creator-head"><div><span class="creator-eyebrow">CAPSULE SCREENING ROOM</span><h2 id="creatorTitle">AI 视频创作</h2><p>把搭好的分镜，发射成一段小故事。</p></div><button id="closeCreator" aria-label="关闭">✕</button></div>
+      <div class="creator-section-title"><span>01</span><strong>故事灵感</strong><small>先说清楚，再开拍</small></div>
       <label class="creator-label" for="videoPrompt">你想拍什么故事？</label>
       <div class="creator-input">
         <textarea id="videoPrompt" placeholder="例如：小火箭从月球升空，镜头缓缓拉远，星空闪闪发光。"></textarea>
         <button class="creator-voice" id="dictate">${mic}<span>语音描述</span></button>
       </div>
-      <div class="creator-options">
-        <label><span class="creator-label">视频比例</span><select id="videoRatio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
-        <label><span class="creator-label">视频时长</span><select id="videoDuration"><option value="5">5 秒</option><option value="10">10 秒</option></select></label>
-      </div>
-      <details class="creator-config"><summary>AI 服务设置</summary><label class="creator-label" for="videoEndpoint">生成接口地址</label><input id="videoEndpoint" type="url" placeholder="https://.../api/video"><p>填写项目后端的生成接口（不是模型 API 密钥）。接口未连接时可以导出生成素材。</p></details>
+      <details class="creator-config">
+        <summary><span>02</span> 分镜与生成设置</summary>
+        <label class="creator-label" for="creatorReferences">参考分镜 <span id="referenceCount"></span></label>
+        <div id="creatorReferences" class="creator-references"></div>
+        <div class="creator-options">
+          <label><span class="creator-label">视频比例</span><select id="videoRatio"><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
+          <label><span class="creator-label">视频时长</span><select id="videoDuration"><option value="5">5 秒</option><option value="10">10 秒</option></select></label>
+        </div>
+        <label class="creator-label" for="videoEndpoint">生成接口地址</label>
+        <input id="videoEndpoint" type="url" placeholder="https://.../api/video">
+        <p>填写项目后端的生成接口（不是模型 API 密钥）。接口未连接时可以导出生成素材。</p>
+        <button id="exportRequest">导出生成素材</button>
+      </details>
       <div class="creator-status" role="status" aria-live="polite" id="creatorStatus"></div>
       <div class="creator-output" id="creatorOutput"></div>
-      <div class="creator-actions"><button id="exportRequest">导出生成素材</button><button class="creator-submit" id="generateVideo">${sparkle} 生成视频</button></div>
+      <section class="launch-console" id="launchConsole" aria-labelledby="launchTitle">
+        <div class="creator-section-title"><span>03</span><strong id="launchTitle">发射生成</strong><small>拉动粉色旋钮，松开提交</small></div>
+        <capsule-plunger id="videoLauncher" height="360" grid borderless title="拉动弹簧生成 AI 视频"></capsule-plunger>
+        <p class="launch-note">发射力度只影响动画，不改变生成结果。组件音效默认开启。</p>
+      </section>
+      <section class="creator-loader" id="creatorLoader" aria-label="AI 视频生成中" hidden>
+        <capsule-loader id="videoLoader" height="360" grid borderless title="AI 视频生成任务进行中"></capsule-loader>
+        <p>胶囊动画仅表示任务进行中，实际完成时间由生成接口决定。</p>
+      </section>
+      <div class="creator-actions"><button class="creator-submit" id="generateVideo">${sparkle} 普通按钮生成</button></div>
     </dialog>`);
   const dialog = document.querySelector('#creator');
   const q = id => document.getElementById(id);
   const prompt = q('videoPrompt'), status = q('creatorStatus'), endpoint = q('videoEndpoint'), voice = q('dictate'), generate = q('generateVideo'), output = q('creatorOutput');
+  const launcher = q('videoLauncher'), loader = q('videoLoader'), launchConsole = q('launchConsole'), loaderConsole = q('creatorLoader');
   let references = [], recognizer = null, busy = false, controller = null;
+  function setBusy(next) {
+    busy = next;
+    generate.disabled = next;
+    launchConsole.hidden = next;
+    loaderConsole.hidden = !next;
+    if (next) loader.reload?.();
+  }
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const setStatus = (message, tone = '') => { status.textContent = message; status.dataset.tone = tone; };
   const setListening = listening => { voice.classList.toggle('listening', listening); voice.querySelector('span').textContent = listening ? '停止录音' : '语音描述'; };
@@ -38,7 +62,7 @@
     refreshReferences();
     if (!dialog.open) dialog.showModal();
     if (!SpeechRecognition) setStatus('当前浏览器不支持实时语音识别，可以手动输入。');
-    else if (!busy && !output.firstChild) setStatus(endpoint.value.trim() ? '已填写生成接口地址。' : 'AI 服务尚未连接，可先编辑描述和导出素材。');
+    else if (!busy && !output.firstChild) setStatus(endpoint.value.trim() ? '' : 'AI 服务尚未连接，可在「更多设置」中填写生成接口地址。');
     if (startVoice) startDictation();
   }
   function startDictation() {
@@ -76,12 +100,12 @@
   async function submitVideo() {
     if (busy) return;
     if (!prompt.value.trim()) { setStatus('请先输入或说出故事描述。','error'); prompt.focus(); return; }
-    if (!endpoint.value.trim()) { setStatus('尚未接入 AI 视频服务。可导出生成素材，后续连接模型接口。','error'); return; }
+    if (!endpoint.value.trim()) { setStatus('尚未接入 AI 视频服务，请在「更多设置」中填写生成接口地址。','error'); return; }
     let url;
     try { url = new URL(endpoint.value.trim(), location.href); if (!['https:','http:'].includes(url.protocol)) throw new Error(); } catch { setStatus('请输入有效的 HTTP 或 HTTPS 接口地址。','error'); return; }
-    busy = true; generate.disabled = true; output.replaceChildren(); controller = new AbortController();
+    setBusy(true); output.replaceChildren(); controller = new AbortController();
     const timeout = setTimeout(()=>controller?.abort(), 240000);
-    setStatus('已开始向 AI 服务提交生成请求，请稍候。');
+    setStatus('已向 AI 服务提交生成请求，正在等待结果。');
     try {
       const response = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(makeRequest()),signal:controller.signal});
       if (!response.ok) throw new Error(`服务返回 HTTP ${response.status}`);
@@ -93,7 +117,7 @@
       const link = document.createElement('a'); link.href=videoURL.href; link.target='_blank'; link.rel='noopener'; link.textContent='打开视频文件';
       output.append(video,link); setStatus('AI 服务已返回视频。','success');
     } catch (error) { setStatus(error.name==='AbortError'?'生成请求已取消或超时。':`生成失败：${error.message}`,'error'); }
-    finally { clearTimeout(timeout); busy=false; controller=null; generate.disabled=false; }
+    finally { clearTimeout(timeout); setBusy(false); controller=null; }
   }
   q('openCreator').onclick = () => openCreator();
   q('openVoice').onclick = () => openCreator(true);
@@ -101,6 +125,8 @@
   voice.onclick = startDictation;
   q('exportRequest').onclick = downloadRequest;
   generate.onclick = submitVideo;
+  launcher.addEventListener('launch', submitVideo);
+  loader.addEventListener('complete', () => { if (busy) loader.reload(); });
   dialog.addEventListener('close',()=>{ if(recognizer) recognizer.abort(); if(controller) controller.abort(); });
   // The camera's existing global Space shortcut must not intercept textarea input.
   dialog.addEventListener('keydown',e=>e.stopPropagation());

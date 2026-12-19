@@ -4,7 +4,7 @@
 
 ## 前端请求约定
 
-在「AI 服务设置」填写后端 HTTP/HTTPS 地址。网页以 `POST` 和 `Content-Type: application/json` 发送以下结构：
+在面板的「更多设置」中填写后端 HTTP/HTTPS 地址。网页以 `POST` 和 `Content-Type: application/json` 发送以下结构：
 
 ```json
 {
@@ -37,5 +37,5 @@
 
 - 使用 localhost 或 HTTPS 打开 `index.html`；真实摄像头需浏览器授权。
 - 语音输入使用浏览器 SpeechRecognition（中文 zh-CN），支持情况受浏览器和网络影响。
-- 没有后端时，仍可使用「导出生成素材」获取相同的 JSON 请求。
+- 没有后端时，仍可在「更多设置」中使用「导出生成素材」获取相同的 JSON 请求。
 - 现在的虚拟视图沿用 SVG 原型：俯拍显示摆放场景，取景显示模拟的可旋转、可缩放摄影机预览；尚未接入真实三维渲染引擎和积木跟踪数据。

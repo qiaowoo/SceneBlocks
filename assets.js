@@ -75,17 +75,32 @@
     categories.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<span class="category-icon">'+ic(['cube','rocket','dino','cube','leaf','cube','moon'][i])+'</span><span>'+c+'</span>';b.classList.toggle('on',c===category);b.onclick=()=>{category=c;filters.querySelectorAll('button').forEach(el=>el.classList.toggle('on',el===b));makeGrid()};filters.append(b)});
     makeGrid();
   }
-  function addFile(name,url){files.push({name,url});tab=1;render()}
-  function renderFiles(){
-    content.innerHTML='<button class="asset-action" id="uploadAsset">＋ 上传模型</button><input type="file" id="assetFileInput" accept=".glb,.gltf" hidden multiple><p class="asset-note">支持 GLB / GLTF 文件。当前原型使用 SVG 场景，文件可导入和下载，接入真实 3D 渲染后才能放置。</p><div id="assetFiles"></div>';
-    q('uploadAsset').onclick=()=>q('assetFileInput').click();
-    q('assetFileInput').onchange=e=>{
-      for(const f of e.target.files){if(!/\.(glb|gltf)$/i.test(f.name))continue;const u=URL.createObjectURL(f);fileUrls.push(u);files.push({name:f.name,url:u})}
-      renderFiles();
-    };
-    const list=q('assetFiles');list.style.display='grid';list.style.gap='7px';
+  function importFile(file){
+    if(!file||!/\.(glb|gltf)$/i.test(file.name))return false;
+    const url=URL.createObjectURL(file);fileUrls.push(url);files.push({name:file.name,url});return true;
+  }
+  function renderFileList(){
+    const list=q('assetFiles');if(!list)return;list.replaceChildren();
     files.forEach(f=>{const row=document.createElement('div');row.className='asset-file';const name=document.createElement('span');name.textContent=f.name;const a=document.createElement('a');a.href=f.url;a.download=f.name;a.textContent='下载';row.append(name,a);list.append(row)});
     if(!files.length){const empty=document.createElement('p');empty.className='asset-empty';empty.textContent='还没有自定义素材';list.append(empty)}
+  }
+  function addFile(name,url){files.push({name,url});tab=1;render()}
+  function renderFiles(){
+    content.innerHTML='<div class="asset-drop-console"><capsule-dropzone id="assetDropzone" height="400" grid borderless title="拖入 GLB 或 GLTF 素材"></capsule-dropzone><p class="asset-note">拖入自己的模型，或把演示文件投进玻璃舱试试手感。</p></div><div class="asset-upload-fallback"><button class="asset-action" id="uploadAsset">选择 GLB / GLTF</button><input type="file" id="assetFileInput" accept=".glb,.gltf" hidden multiple></div><p id="assetUploadStatus" class="asset-note" role="status"></p><p class="asset-note">当前原型使用 SVG 场景，文件可导入和下载，接入真实 3D 渲染后才能放置。</p><div id="assetFiles"></div>';
+    const dropzone=q('assetDropzone'),uploadStatus=q('assetUploadStatus');
+    dropzone.addEventListener('drop',e=>{
+      const file=e.detail?.file;
+      if(!file){uploadStatus.textContent='演示文件不会加入仓库，请拖入自己的 GLB / GLTF 文件。';return}
+      if(!importFile(file)){uploadStatus.textContent='仅支持 GLB / GLTF 文件，请重新选择。';return}
+      uploadStatus.textContent='已导入 '+file.name;renderFileList();
+    });
+    q('uploadAsset').onclick=()=>q('assetFileInput').click();
+    q('assetFileInput').onchange=e=>{
+      let count=0;for(const file of e.target.files){if(importFile(file))count++}
+      uploadStatus.textContent=count?'已导入 '+count+' 个模型文件。':'没有可导入的 GLB / GLTF 文件。';
+      dropzone.reset?.();renderFileList();e.target.value='';
+    };
+    renderFileList();
   }
   let aiPrompt='',endpoint='';
   function renderAI(){
@@ -114,5 +129,5 @@
     updateContext();
   }
   window.addEventListener('pagehide',()=>fileUrls.forEach(URL.revokeObjectURL));
-  setOpen(true);
+  setOpen(matchMedia('(min-width: 851px)').matches);
 })();
