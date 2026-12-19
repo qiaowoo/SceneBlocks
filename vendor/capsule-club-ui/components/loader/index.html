@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Capsule Rail Loader · Capsule Club UI</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#3d2470; --cream:#fff8ee; --butter:#ffe27a; --pink:#ff9bc8; --mint:#a8f0cf; --pop:cubic-bezier(.2,.9,.25,1.25); }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;background:#ffffff;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+  #gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+  #gl.dragging{cursor:grabbing}
+  #gl.hover-toy{cursor:pointer}
+
+  .dock{position:fixed;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:11px;pointer-events:none;z-index:6}
+  .pill{pointer-events:auto;display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:14px;letter-spacing:.03em;
+        color:var(--ink);background:#ffffff;border:2.5px solid var(--ink);border-radius:999px;padding:8px 20px;
+        box-shadow:0 3.5px 0 var(--ink);transition:transform .26s var(--pop),background .22s;cursor:pointer}
+  .pill:hover{transform:translateY(-1px)}
+  .pill:active{transform:translateY(2px);box-shadow:0 1.5px 0 var(--ink)}
+  .pill.bump{transform:scale(1.1)}
+  .pill.holo{background:linear-gradient(115deg,#eef3ff 0%,#a8e6ff 22%,#ffc2ee 46%,#fff2b2 70%,#b4ffd9 88%,#d7c0ff 100%);background-size:220% 220%;animation:holoShift 2.1s linear infinite}
+  @keyframes holoShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:#68c3ff;flex:0 0 auto;transition:background .2s}
+  .dot.spin{animation:dotPulse .7s ease-in-out infinite alternate}
+  @keyframes dotPulse{from{transform:scale(.85)}to{transform:scale(1.18)}}
+
+  .controls{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:0 16px}
+  .chip{appearance:none;font:inherit;font-weight:700;font-size:13px;letter-spacing:.02em;color:var(--ink);background:var(--cream);
+        border:2.2px solid var(--ink);border-radius:999px;padding:7px 15px;box-shadow:0 3px 0 var(--ink);cursor:pointer;
+        transition:transform .12s,box-shadow .12s,background .15s,opacity .15s}
+  .chip:hover{background:#ffffff;transform:translateY(-1px)}
+  .chip:active{transform:translateY(2px);box-shadow:0 .5px 0 var(--ink)}
+  .chip.on{background:var(--butter)}
+  .chip.primary{background:var(--mint);font-weight:700}
+  .chip[hidden]{display:none}
+
+  .hint{font-size:11.5px;font-weight:600;opacity:.55;letter-spacing:.02em;pointer-events:none;text-align:center;padding:0 14px}
+  @media (max-width:580px){
+    .pill{font-size:12.5px;padding:6px 14px}
+    .chip{font-size:11px;padding:4px 10px}
+    .hint{font-size:10.5px}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl" role="progressbar" aria-label="Capsule Club Rail Loader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></canvas>
+
+<div class="dock">
+  <button class="pill" id="statusPill" type="button" aria-live="polite">
+    <span class="dot spin" id="dot"></span>
+    <span id="statusText">LOADING · 0% · 0 / 5 CAPSULES</span>
+  </button>
+  <div class="controls">
+    <button class="chip primary" id="reloadBtn" type="button">↻ Load again</button>
+    <button class="chip" id="pauseBtn" type="button">❚❚ Pause</button>
+    <button class="chip" id="speedBtn" type="button">⚡ Speed: 1×</button>
+    <button class="chip on" id="soundBtn" type="button" aria-pressed="true">🔊 Sound</button>
+  </div>
+  <div class="hint" id="hintText">Drag along rail to scrub · Tap popped toys to inspect · Click anywhere for sound</div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {
+  INK_COL, LIGHT, holoTime, TIERS, toonMat, InkPipeline, roundedBox, starShape,
+  makeSplitCapsule, styleSplitCapsule, makeHoverShadow, FxStage, nextPid,
+  getStickersByTier, loadHoloSticker, watchCanvasActive, emitComponentEvent
+} from '../../engine/cc-engine.js';
+import { RailSound } from './sound.js';
+
+const canvas = document.getElementById('gl');
+const statusPill = document.getElementById('statusPill');
+const statusText = document.getElementById('statusText');
+const dot = document.getElementById('dot');
+const reloadBtn = document.getElementById('reloadBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const speedBtn = document.getElementById('speedBtn');
+const soundBtn = document.getElementById('soundBtn');
+const hintText = document.getElementById('hintText');
+
+/* ---------------- WebGL2 Renderer & Adaptive Desktop/Mobile 5-Layer Colorfigures Pipeline ---------------- */
+// Detect iOS/iPadOS (including iPadOS Safari reporting MacIntel + maxTouchPoints > 1) and Android mobile GPUs
+const isTouchDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1200);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = false;
+
+const bgScene = new THREE.Scene();      // 1. Hover shadow, behind-smoke, starbursts, shockwaves
+const mainScene = new THREE.Scene();    // 2. 3D cel-shaded sideways machine + rail + split capsules (MRT InkPipeline)
+const overlayScene = new THREE.Scene(); // 3. Translucent analytical-rim glass dome (depth-tested against InkPipeline!)
+const spriteScene = new THREE.Scene();  // 4. 5× 90-frame Capsule Club spinning toys popping out of open bowls
+const fxScene = new THREE.Scene();      // 5. Foreground confetti, kirakira sparkles, blazing lightning fissure
+
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 80);
+camera.position.set(0.0, 0.86, 13.4);
+camera.lookAt(0.0, 0.06, 0);
+
+// Hardware scissor-culled InkPipeline: 1.5× desktop (up to 1680px) / 1.25× mobile (up to 1120px) -> locked 60fps everywhere!
+const ink = new InkPipeline(renderer, isTouchDevice
+  ? { ss: 1.25, maxDimPx: 1120, outerOut: 2.05, outerIn: 0.50, silSigma: 1.55, partSigma: 1.20, partLevel: 0.148 }
+  : { ss: 1.50, maxDimPx: 1680, outerOut: 2.20, outerIn: 0.54, silSigma: 1.75, partSigma: 1.42, partLevel: 0.132 }
+);
+const fx = new FxStage(bgScene, fxScene);
+
+/* ---------------- High-Curve-Segment Rounded Box Helper (Silky Corners, Zero Faceting!) ---------------- */
+function crispBox(w, h, d, r, color, {
+  strokeScale = 1.0, boxLine = 0.0, shade = '#c4b7ec', deepShade = '#7e6db8',
+  directShade = true, holo = false, flatFill = false, partId = nextPid(),
+  bevelScale = 0.36
+} = {}){
+  const sh = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  const rr = Math.min(r, w * 0.495, h * 0.495);
+  sh.moveTo(x + rr, y); sh.lineTo(x + w - rr, y); sh.quadraticCurveTo(x + w, y, x + w, y + rr);
+  sh.lineTo(x + w, y + h - rr); sh.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  sh.lineTo(x + rr, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - rr);
+  sh.lineTo(x, y + rr); sh.quadraticCurveTo(x, y, x + rr, y);
+  const bev = Math.min(rr * bevelScale, d * 0.26);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.001, d - bev * 2),
+    bevelEnabled: bev > 0.002,
+    bevelThickness: bev,
+    bevelSize: bev * 0.78,
+    bevelSegments: isTouchDevice ? 6 : 10,
+    curveSegments: isTouchDevice ? 22 : 30,
+  });
+  g.translate(0, 0, -(d - bev * 2) / 2);
+  const boxEdge = boxLine > 0 ? [w * 0.5, h * 0.5, bev * 0.24, rr] : null;
+  return new THREE.Mesh(g, toonMat({ color, shade, deepShade, directShade, holo, flatFill, partId, strokeScale, boxEdge, boxLineW: boxLine }));
+}
+
+/* ---------------- Gesture-Gated Studio Foley Unlock (iOS Safari + Desktop!) ---------------- */
+function unlockAudio(){ RailSound.unlock(); }
+addEventListener('touchstart', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('touchend', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('pointerdown', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('keydown', unlockAudio, { capture: true, once: true, passive: true });
+
+/* ---------------- Exact Sub-Pixel Matched Glass Dome Shader ---------------- */
+// Dome geometry: DR = 1.08 centered at DOME_C.y = 0.875.
+// Top junction at y = 1.840 -> cos(thetaTop) = +0.89352, r = 0.4850 (matches topCap bottom r = 0.485 exactly!)
+// Bot junction at y = 0.200 -> cos(thetaBot) = -0.62500, r = 0.8431 (matches collar top r = 0.843 exactly!)
+const DOME_THETA_TOP = Math.acos(0.965 / 1.08);   // 0.46608
+const DOME_THETA_BOT = Math.acos(-0.675 / 1.08);  // 2.24593
+
+const domeMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    uInk: { value: INK_COL },
+    uRimPx: { value: 2.35 * Math.min(devicePixelRatio, 2) },
+  },
+  vertexShader: /* glsl */`
+    out vec3 vN; out vec3 vV; out vec3 vLocal;
+    void main(){
+      vLocal = normalize(position);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal);
+      vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform vec3 uInk; uniform float uRimPx;
+    in vec3 vN; in vec3 vV; in vec3 vLocal;
+    out vec4 fragColor;
+    vec3 linearToSRGB(vec3 c){
+      c = max(c, vec3(0.0));
+      return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+    }
+    float sdPill(vec2 p, vec2 a, vec2 b, float r){
+      vec2 pa = p - a, ba = b - a;
+      float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+      return length(pa - ba * h) - r;
+    }
+    void main(){
+      vec3 n = normalize(vN);
+      vec3 v = normalize(vV);
+      float ndv = clamp(dot(n, v), 0.0, 1.0);
+      float r = sqrt(max(0.0, 1.0 - ndv * ndv));
+      float dr = max(fwidth(r), 1e-4);
+      float pxFromEdge = (1.0 - r) / dr;
+
+      float outerAA = smoothstep(0.0, 1.0, pxFromEdge);
+      float rimMask = 1.0 - smoothstep(uRimPx - 0.65, uRimPx + 0.65, pxFromEdge);
+
+      // Exact sub-pixel collar (-0.62500) and topCap (+0.89352) junction seams — zero overhang, zero whiskers!
+      float fwY = max(fwidth(vLocal.y), 1e-4);
+      float pxTop = max(0.0, (0.89352 - vLocal.y) / fwY);
+      float pxBot = max(0.0, (vLocal.y - (-0.62500)) / fwY);
+      float seamW = uRimPx * 0.72;
+      float topSeam = 1.0 - smoothstep(seamW - 0.60, seamW + 0.60, pxTop);
+      float botSeam = 1.0 - smoothstep(seamW - 0.60, seamW + 0.60, pxBot);
+      float inkMask = max(rimMask, max(topSeam, botSeam));
+
+      float baseFade = smoothstep(-0.625, -0.54, vLocal.y);
+      vec3 glassCol = vec3(0.87, 0.84, 1.0);
+      float glassAlpha = (0.14 + 0.12 * smoothstep(0.35, 0.95, r)) * baseFade;
+      float cres = smoothstep(0.14, 0.22, dot(n.xy, normalize(vec2(-0.55, -0.82)))) * smoothstep(0.50, 0.58, r) * baseFade;
+      glassCol = mix(glassCol, vec3(0.56, 0.45, 0.86), cres * 0.48);
+      glassAlpha = mix(glassAlpha, 0.32 * baseFade, cres);
+
+      vec2 q = n.xy;
+      float d1 = sdPill(q, vec2(0.18, 0.62), vec2(-0.18, 0.64), 0.068);
+      float d2 = length(q - vec2(0.38, 0.50)) - 0.036;
+      float fw1 = max(fwidth(d1), 0.005);
+      float fw2 = max(fwidth(d2), 0.005);
+      float shine = max(1.0 - smoothstep(-fw1, fw1, d1), 1.0 - smoothstep(-fw2, fw2, d2)) * baseFade;
+
+      vec3 col = mix(glassCol, vec3(1.0), shine * 0.96);
+      float a = max(glassAlpha, shine * 0.92);
+      col = mix(col, uInk, inkMask);
+      a = mix(a, 1.0, inkMask) * outerAA;
+      if (a < 0.004) discard;
+      fragColor = vec4(linearToSRGB(col), a);
+    }
+  `,
+  transparent: true, depthWrite: false, depthTest: true, side: THREE.FrontSide,
+});
+
+/* ---------------- Rainbow Sweeping Holo Progress Fill Shader (MRT-Compatible!) ---------------- */
+function makeRailFillMat(partId){
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: {
+      color: { value: new THREE.Color('#68c3ff') },
+      shade: { value: new THREE.Color('#488ed6') },
+      deepShade: { value: new THREE.Color('#3469a8') },
+      light: { value: LIGHT },
+      partId: { value: partId },
+      strokeScale: { value: 0.72 },
+      holo: { value: 0.0 },
+      uTime: holoTime,
+    },
+    vertexShader: /* glsl */`
+      out vec3 vN; out vec3 vWorld; out float vLinZ;
+      void main(){
+        vN = normalize(normalMatrix * normal);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vLinZ = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      precision highp float;
+      uniform vec3 color, shade, deepShade, light;
+      uniform float partId, strokeScale, holo, uTime;
+      in vec3 vN; in vec3 vWorld; in float vLinZ;
+      layout(location = 0) out vec4 gColor;
+      layout(location = 1) out vec4 gNormDepth;
+      layout(location = 2) out vec4 gMeta;
+
+      vec3 holoSpectrum(float t){
+        float k = fract(t) * 6.0;
+        vec3 c0 = vec3(0.45, 0.86, 1.00), c1 = vec3(1.00, 0.56, 0.88), c2 = vec3(1.00, 0.90, 0.44);
+        vec3 c3 = vec3(0.46, 0.96, 0.74), c4 = vec3(0.72, 0.58, 1.00), c5 = vec3(0.86, 0.92, 1.00);
+        if (k < 1.0) return mix(c0, c1, smoothstep(0.0, 1.0, k));
+        if (k < 2.0) return mix(c1, c2, smoothstep(0.0, 1.0, k - 1.0));
+        if (k < 3.0) return mix(c2, c3, smoothstep(0.0, 1.0, k - 2.0));
+        if (k < 4.0) return mix(c3, c4, smoothstep(0.0, 1.0, k - 3.0));
+        if (k < 5.0) return mix(c4, c5, smoothstep(0.0, 1.0, k - 4.0));
+        return mix(c5, c0, smoothstep(0.0, 1.0, k - 5.0));
+      }
+      void main(){
+        vec3 n = normalize(vN);
+        float ndl = dot(n, light);
+        float band = max(max(fwidth(ndl), 0.014), 0.042);
+        vec3 c;
+        if (holo > 0.5){
+          float sweep = vWorld.x * 0.24 + vWorld.y * 0.35 - uTime * 0.55;
+          vec3 irid = holoSpectrum(sweep);
+          float glint = smoothstep(0.65, 0.85, sin(vWorld.x * 3.8 - uTime * 4.2));
+          c = mix(irid, vec3(1.0), glint * 0.45);
+        } else {
+          float litHi = smoothstep(0.04 - band, 0.04 + band, ndl);
+          float litLo = smoothstep(-0.56 - band, -0.56 + band, ndl);
+          c = mix(deepShade, mix(shade, color, litHi), litLo);
+        }
+        gColor = vec4(c, 1.0);
+        gNormDepth = vec4(n, vLinZ);
+        gMeta = vec4(partId, 0.0, strokeScale, 0.0);
+      }
+    `,
+    side: THREE.DoubleSide,
+  });
+}
+
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  const dpr = Math.min(devicePixelRatio, isTouchDevice ? 1.5 : 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const aspect = w / h;
+  const widthFactor = aspect < 0.68 ? 19.2 : 20.6;
+  camera.position.z = Math.max(12.2, widthFactor / Math.max(0.45, aspect));
+  camera.position.y = aspect < 0.72 ? 0.64 : 0.86;
+  camera.lookAt(0.0, aspect < 0.72 ? 0.02 : 0.08, 0);
+  camera.updateProjectionMatrix();
+  domeMat.uniforms.uRimPx.value = (aspect < 0.72 ? 2.05 : 2.35) * dpr;
+  ink.resize(w, h);
+}
+addEventListener('resize', resize); resize();
+
+/* ---------------- Ultra-Light Single-File 36-Frame Turntable Loader (1× 1536px WebP/Toy, 20× Less VRAM, Safari-Safe!) ---------------- */
+const TT_VERT = /* glsl */`out vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const TT_FRAG = /* glsl */`
+  precision highp float;
+  uniform sampler2D uTex; uniform vec4 uCell; uniform vec2 uHalfPx;
+  in vec2 vUv; out vec4 fragColor;
+  vec3 linearToSRGB(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+  void main(){
+    vec4 s = texture(uTex, uCell.xy + mix(uHalfPx, uCell.zw - uHalfPx, vUv));
+    if (s.a < 0.012) discard;
+    fragColor = vec4(linearToSRGB(s.rgb), s.a);
+  }
+`;
+
+const gpuUploadQueue = [];
+function enqueueGpuUpload(tex){
+  return new Promise(resolve => gpuUploadQueue.push({ tex, resolve }));
+}
+function drainOneGpuUpload(){
+  if (!gpuUploadQueue.length) return;
+  const item = gpuUploadQueue.shift();
+  renderer.initTexture(item.tex);
+  item.resolve();
+}
+
+const toyCache = new Map();
+const toyInFlight = new Map();
+async function loadCompactToy(slug, size = 1.62){
+  if (toyCache.has(slug)) return toyCache.get(slug);
+  if (toyInFlight.has(slug)) return toyInFlight.get(slug);
+
+  const promise = (async () => {
+    const rec = await loadHoloSticker(slug, { basePath: '../../stickers', size, renderer });
+    rec.mesh.visible = false;
+    rec.mesh.renderOrder = 2;
+    spriteScene.add(rec.mesh);
+    toyCache.set(slug, rec);
+    toyInFlight.delete(slug);
+    return rec;
+  })();
+
+  toyInFlight.set(slug, promise);
+  return promise;
+}
+
+/* ---------------- Full 50-Character Capsule Club Holographic Vinyl Sticker Roster (10 per Rarity Tier!) ---------------- */
+const TIER_POOLS = {
+  1: getStickersByTier(1).map(s => ({ slug: s.id, name: s.name, size: 1.62, yOff: 0.44 })),
+  2: getStickersByTier(2).map(s => ({ slug: s.id, name: s.name, size: 1.62, yOff: 0.44 })),
+  3: getStickersByTier(3).map(s => ({ slug: s.id, name: s.name, size: 1.64, yOff: 0.45 })),
+  4: getStickersByTier(4).map(s => ({ slug: s.id, name: s.name, size: 1.66, yOff: 0.45 })),
+  5: getStickersByTier(5).map(s => ({ slug: s.id, name: s.name, size: 1.70, yOff: 0.47 })),
+};
+
+/* ---------------- Root Assembly & Floating Shadow on Pure White ---------------- */
+const root = new THREE.Group();
+mainScene.add(root);
+const hoverShadow = makeHoverShadow(9.4, 2.3, -1.56);
+bgScene.add(hoverShadow);
+
+/* ---------------- 1. SIDEWAYS 3D GACHA MACHINE (Exact Flush-Aligned Geometry!) ---------------- */
+// Precision baseline: Y_BASE = -0.840 shared by pink cabinet bottom, cream rail bed bottom, AND yellow bumper bottom!
+const Y_BASE = -0.840;
+const MACH_SCALE = 0.78;
+const MACH_X = -2.56;
+const BODY_H = 2.26; // local width -> world height = 2.26 * 0.78 = 1.7628
+const MACH_Y = Y_BASE + (BODY_H * 0.5) * MACH_SCALE; // +0.0414 -> cabinet bottom = -0.840 EXACTLY!
+
+const machRoot = new THREE.Group();
+machRoot.position.set(MACH_X, MACH_Y, 0);
+machRoot.scale.setScalar(MACH_SCALE);
+root.add(machRoot);
+
+// Machine chassis turned +90° sideways: Top Cap + Glass Dome on LEFT (-X), Collar -> Pink Cabinet -> Chute on RIGHT (+X)!
+const machBodyGroup = new THREE.Group();
+machBodyGroup.rotation.z = Math.PI / 2;
+machRoot.add(machBodyGroup);
+
+// Pink Cabinet: local y in [-1.71, -0.05] -> world x in [-2.521, -1.226]. Flat shoulder spans ±0.85 so collar sits 100% flush!
+const mBody = crispBox(BODY_H, 1.66, 1.40, 0.28, '#ff9bc8', {
+  strokeScale: 1.02, boxLine: 1.15, shade: '#e874ad', deepShade: '#c7548f', bevelScale: 0.34
+});
+mBody.position.y = -0.88;
+machBodyGroup.add(mBody);
+
+// Butter-Yellow Collar: local y in [-0.05, +0.200], bottom r = 0.86 sits strictly inside flat cabinet shoulder (±0.85), top r = 0.843 meets dome sub-pixel!
+const collar = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.843, 0.862, 0.25, 72),
+  toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.96, cylRim: [0.843, 0.125, 1.95] })
+);
+collar.position.y = 0.075;
+machBodyGroup.add(collar);
+
+// Pink Top Cap: local y in [+1.840, +2.090], bottom r = 0.485 meets dome sub-pixel!
+const topCap = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.36, 0.485, 0.25, 64),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.94, cylRim: [0.36, 0.125, 1.85] })
+);
+topCap.position.y = 1.965;
+machBodyGroup.add(topCap);
+
+const capStarGeo = new THREE.ExtrudeGeometry(starShape(0.14, 0.068, 0.26), {
+  depth: 0.036, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.008, bevelSegments: 3, curveSegments: 12
+});
+capStarGeo.center();
+const capStar = new THREE.Mesh(capStarGeo, toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.72 }));
+capStar.position.set(0, 1.965, 0.435);
+capStar.rotation.z = -Math.PI / 2;
+machBodyGroup.add(capStar);
+
+// Mini dome capsules packed cleanly strictly inside the glass dome (zero clipping into collar or glass wall!)
+function makeMiniCapsule(r, tierIdx){
+  const T = TIERS[tierIdx];
+  const pid = nextPid();
+  const isHolo = T.cap === 'holo';
+  const topMat = toonMat({
+    color: isHolo ? '#ffffff' : T.cap,
+    shade: isHolo ? '#a3aed6' : T.capShade,
+    deepShade: isHolo ? '#737da8' : new THREE.Color(T.capShade).multiplyScalar(0.72),
+    directShade: true, holo: isHolo, partId: pid, strokeScale: 0.68, seamWidth: r * 0.075, side: THREE.FrontSide
+  });
+  const botMat = toonMat({
+    color: isHolo ? '#f1f5ff' : '#fff8ee',
+    shade: isHolo ? '#a8b2d8' : '#d0c5ea',
+    deepShade: isHolo ? '#737da8' : '#9586be',
+    directShade: true, partId: pid, strokeScale: 0.68, seamWidth: r * 0.075, side: THREE.FrontSide
+  });
+  const top = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), topMat);
+  const bot = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), botMat);
+  const g = new THREE.Group(); g.add(top, bot);
+  return { g, top, bot };
+}
+
+const DOME_C = new THREE.Vector3(0, 0.875, 0), DR = 1.08;
+const domeCaps = [];
+{
+  const domeCount = 16;
+  for (let tries = 0; domeCaps.length < domeCount && tries < 8000; tries++){
+    const lx = -0.64 + Math.random() * 1.05;
+    const ly = -0.44 + Math.random() * 1.12; // stay strictly clear of the collar opening at ly = -0.65!
+    const lz = (Math.random() * 2 - 1) * 0.72;
+    const p = new THREE.Vector3(lx, ly, lz).add(DOME_C);
+    if (p.distanceTo(DOME_C) > 0.76 || domeCaps.some(c => c.base.distanceTo(p) < 0.385)) continue;
+    const tier = 1 + ((Math.random() * 5) | 0);
+    const c = makeMiniCapsule(0.195, tier);
+    c.g.position.copy(p);
+    c.g.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+    machBodyGroup.add(c.g);
+    domeCaps.push({ ...c, base: p.clone(), tier, dropRank: lx + ly * 0.35 });
+  }
+  domeCaps.sort((a, b) => b.dropRank - a.dropRank);
+}
+
+// Glass dome overlay mirror synced to machBodyGroup's world matrix every frame
+const domeOverlayAnchor = new THREE.Group();
+overlayScene.add(domeOverlayAnchor);
+const domeMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(DR, 64, 40, 0, Math.PI * 2, DOME_THETA_TOP, DOME_THETA_BOT - DOME_THETA_TOP),
+  domeMat
+);
+domeMesh.position.copy(DOME_C);
+domeOverlayAnchor.add(domeMesh);
+
+/* ---------------- Front Face of Sideways Cabinet: Clean Cream Faceplate + Working 3D Turn-Crank + 5 Pips ---------------- */
+// boxLine = 0 on facePanel so Part-ID produces ONE crisp continuous ink perimeter with zero inner double-bevel stipple!
+const facePanel = crispBox(1.18, 1.66, 0.14, 0.22, '#fff8ee', {
+  strokeScale: 0.92, boxLine: 0, shade: '#e8dff5', deepShade: '#cfc2e6'
+});
+facePanel.position.set(0.88, 0.0, 0.68);
+machRoot.add(facePanel);
+
+const crankGroup = new THREE.Group();
+crankGroup.position.set(0.88, 0.18, 0.77);
+machRoot.add(crankGroup);
+
+const crankBezel = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.45, 0.47, 0.14, 56),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.90, cylRim: [0.45, 0.07, 1.75] })
+);
+crankBezel.rotation.x = Math.PI / 2;
+crankGroup.add(crankBezel);
+
+const crankDish = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.35, 0.35, 0.17, 56),
+  toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.82, cylRim: [0.35, 0.085, 1.6] })
+);
+crankDish.rotation.x = Math.PI / 2;
+crankDish.position.z = 0.025;
+crankGroup.add(crankDish);
+
+const crankRotor = new THREE.Group();
+crankRotor.position.z = 0.14;
+crankGroup.add(crankRotor);
+
+const crankBar = crispBox(0.62, 0.15, 0.16, 0.072, '#fff8ee', {
+  strokeScale: 0.80, boxLine: 0, shade: '#e2d7f4', deepShade: '#c3b5df'
+});
+crankRotor.add(crankBar);
+
+const crankHub = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.135, 0.15, 0.21, 32),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.72, cylRim: [0.135, 0.105, 1.45] })
+);
+crankHub.rotation.x = Math.PI / 2;
+crankHub.position.z = 0.03;
+crankRotor.add(crankHub);
+
+const crankStarGeo = new THREE.ExtrudeGeometry(starShape(0.072, 0.035, 0.24), {
+  depth: 0.022, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.005, bevelSegments: 2, curveSegments: 10
+});
+crankStarGeo.center();
+const crankStar = new THREE.Mesh(crankStarGeo, toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.58 }));
+crankStar.position.z = 0.15;
+crankRotor.add(crankStar);
+
+// 5 crisp rarity indicator pips under the crank
+const pipGeo = new THREE.SphereGeometry(0.070, 24, 16);
+const pipMeshes = [];
+for (let i = 0; i < 5; i++){
+  const mat = toonMat({ color: '#e6deff', shade: '#cfc2f5', deepShade: '#b3a1e6', directShade: true, partId: nextPid(), strokeScale: 0.62 });
+  const m = new THREE.Mesh(pipGeo, mat);
+  m.position.set(0.88 + (i - 2) * 0.19, -0.52, 0.76);
+  m.scale.set(1, 1, 0.62);
+  m.userData = { lit: false, pop: 0 };
+  machRoot.add(m);
+  pipMeshes.push(m);
+}
+
+/* ---------------- Clean Flush Right-Side Dispenser Chute Hood & Hinged Yellow Flap ---------------- */
+// Socketed 0.20 deep INSIDE mBody's dead-flat right wall so its straight walls emerge perpendicularly (razor-straight vertical seam!)
+// Width along Z = 1.02 * 0.78 = 0.796 (strictly inset inside railBed's 0.88 depth -> zero coplanar bevel fight!)
+const nozzleFrame = crispBox(1.02, 1.24, 0.56, 0.18, '#fff8ee', {
+  strokeScale: 0.92, boxLine: 0, shade: '#e8dff5', deepShade: '#cfc2e6', bevelScale: 0.22
+});
+nozzleFrame.rotation.y = Math.PI / 2;
+nozzleFrame.position.set(1.66, -0.074, 0);
+machRoot.add(nozzleFrame);
+
+// Deep recessed tunnel opening cleanly centered inside the cream chute hood
+const nozzleTunnel = crispBox(0.80, 0.96, 0.22, 0.14, '#4e3388', {
+  strokeScale: 0.80, boxLine: 0, flatFill: true, bevelScale: 0.15
+});
+nozzleTunnel.rotation.y = Math.PI / 2;
+nozzleTunnel.position.set(1.86, -0.095, 0);
+machRoot.add(nozzleTunnel);
+
+// Clean butter-yellow hinged flap tucked snugly inside the tunnel mouth frame!
+const flapPivot = new THREE.Group();
+flapPivot.position.set(1.94, 0.36, 0);
+machRoot.add(flapPivot);
+
+const flapPlate = crispBox(0.76, 0.86, 0.09, 0.10, '#ffe27a', {
+  strokeScale: 0.86, boxLine: 0, shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.20
+});
+flapPlate.rotation.y = Math.PI / 2;
+flapPlate.position.set(0.01, -0.44, 0);
+flapPivot.add(flapPlate);
+
+/* ---------------- 2. PRECISION-ALIGNED 3D GACHA CAPSULE RAIL TRACK ---------------- */
+const BALL_COUNT = 5;
+const CAP_R = 0.45;
+const SLOT_STEP = 0.96;
+const RAIL_BED_H = 0.34;
+const RAIL_BED_Y = Y_BASE + RAIL_BED_H * 0.5;        // -0.670 (bottom = -0.840 FLUSH with cabinet & bumper! top = -0.500)
+const RAIL_ROD_R = 0.062;
+const RAIL_ROD_Z = 0.25;
+const RAIL_ROD_Y = -0.466;                           // seats 0.028 cleanly into railBed top (-0.500), ZERO floating gap!
+// EXACT mathematical tangent height so every sphere skin touches both twin guide rails with ZERO clipping & ZERO air gap!
+const RAIL_BALL_Y = RAIL_ROD_Y + Math.sqrt((CAP_R + RAIL_ROD_R) ** 2 - RAIL_ROD_Z ** 2); // -0.0192!
+const SLOT_X = Array.from({ length: BALL_COUNT }, (_, i) => -0.44 + i * SLOT_STEP); // [-0.44, +0.52, +1.48, +2.44, +3.40]
+
+const railGroup = new THREE.Group();
+root.add(railGroup);
+
+// Rail bed depth = 0.86 (strictly inset inside BOTH mBody's flat side wall 0.94 AND bumperPad's 0.98 depth -> razor-straight T-junctions, ZERO coplanar bevel fights!)
+const RAIL_X0 = -1.32, RAIL_X1 = 3.94;
+const railBed = crispBox(RAIL_X1 - RAIL_X0, RAIL_BED_H, 0.86, 0.085, '#fff8ee', {
+  strokeScale: 0.98, boxLine: 0, shade: '#e8dff5', deepShade: '#c9bce4', bevelScale: 0.30
+});
+railBed.position.set((RAIL_X0 + RAIL_X1) * 0.5, RAIL_BED_Y, 0);
+railGroup.add(railBed);
+
+// Clean recessed front progress well (silky 36-segment stadium pill, boxLine = 0 -> crisp single outline!)
+const FILL_X0 = -0.88, FILL_X1 = 3.70;
+const WELL_H = 0.156;
+const railWell = crispBox(FILL_X1 - FILL_X0 + 0.18, WELL_H, 0.09, WELL_H * 0.5, '#e6deff', {
+  strokeScale: 0.72, boxLine: 0, shade: '#d4c8ec', deepShade: '#b8a8dc', bevelScale: 0.18
+});
+railWell.position.set((FILL_X0 + FILL_X1) * 0.5, RAIL_BED_Y, 0.405);
+railGroup.add(railWell);
+
+// Single shared-partId continuous stadium progress fill bar!
+const FILL_R = 0.056;
+const fillMat = makeRailFillMat(nextPid());
+const fillBar = new THREE.Mesh(new THREE.BoxGeometry(1, FILL_R * 2, 0.09), fillMat);
+fillBar.position.set(FILL_X0, RAIL_BED_Y, 0.428);
+railGroup.add(fillBar);
+
+const fillCapGeo = new THREE.CylinderGeometry(FILL_R, FILL_R, 0.09, 28);
+fillCapGeo.rotateX(Math.PI / 2);
+const fillCapL = new THREE.Mesh(fillCapGeo, fillMat);
+fillCapL.position.set(FILL_X0, RAIL_BED_Y, 0.428);
+const fillCapR = new THREE.Mesh(fillCapGeo, fillMat);
+fillCapR.position.set(FILL_X0, RAIL_BED_Y, 0.428);
+railGroup.add(fillCapL, fillCapR);
+
+// Twin 100% UNBROKEN parallel 3D guide rails plugging perpendicularly from nozzle (-1.16) straight into bumperPad (+3.98)!
+const ROD_X0 = -1.16, ROD_X1 = 3.98;
+const railRodGeo = new THREE.CylinderGeometry(RAIL_ROD_R, RAIL_ROD_R, ROD_X1 - ROD_X0, 32);
+railRodGeo.rotateZ(Math.PI / 2);
+const railRodMatF = toonMat({ color: '#e4dcff', shade: '#c4b4f0', deepShade: '#9886cc', directShade: true, partId: nextPid(), strokeScale: 0.80 });
+const railRodMatB = toonMat({ color: '#d8cef8', shade: '#b8a6e6', deepShade: '#8c79c0', directShade: true, partId: nextPid(), strokeScale: 0.78 });
+const frontRail = new THREE.Mesh(railRodGeo, railRodMatF);
+frontRail.position.set((ROD_X0 + ROD_X1) * 0.5, RAIL_ROD_Y, RAIL_ROD_Z);
+const backRail = new THREE.Mesh(railRodGeo, railRodMatB);
+backRail.position.set((ROD_X0 + ROD_X1) * 0.5, RAIL_ROD_Y, -RAIL_ROD_Z);
+railGroup.add(frontRail, backRail);
+
+// 5 clean circular slot detents centered strictly BETWEEN the twin rails (z = 0) -> ZERO rail intersections!
+const detentGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.032, 28);
+for (let i = 0; i < BALL_COUNT; i++){
+  const disc = new THREE.Mesh(
+    detentGeo,
+    toonMat({ color: '#e6deff', shade: '#ccc0ee', deepShade: '#a696d6', directShade: true, partId: nextPid(), strokeScale: 0.58 })
+  );
+  disc.position.set(SLOT_X[i], -0.492, 0);
+  railGroup.add(disc);
+}
+
+// Precision-Flush Butter-Yellow End-Bumper Stop: depth = 0.98 (+0.12 proud of railBed), height = 1.08 -> dead-flat left contact wall!
+const bumperGroup = new THREE.Group();
+const BUMPER_W = 0.40, BUMPER_H = 1.08;
+const BUMPER_X0 = 4.09; // dead-flat left face sits at 4.09 - 0.20 = 3.89!
+bumperGroup.position.set(BUMPER_X0, Y_BASE + BUMPER_H * 0.5, 0); // bottom = -0.840 DEAD FLUSH, top = +0.240!
+railGroup.add(bumperGroup);
+
+const bumperPad = crispBox(BUMPER_W, BUMPER_H, 0.98, 0.11, '#ffe27a', {
+  strokeScale: 0.98, boxLine: 0, shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.13
+});
+bumperGroup.add(bumperPad);
+
+// Smooth cylindrical pink bumper cushion strictly inside the dead-flat left wall of bumperPad (zero top-bevel collision!)
+// Left contact cap sits at world x = 4.09 - 0.20 - 0.04 = 3.85 (exact tangent kiss with Slot 4 capsule outer rim!)
+const bumperCushion = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.175, 0.185, 0.14, 48),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.78, cylRim: [0.175, 0.07, 1.55] })
+);
+bumperCushion.rotation.z = Math.PI / 2;
+bumperCushion.position.set(-BUMPER_W * 0.5 + 0.028, (RAIL_BALL_Y - 0.03) - (Y_BASE + BUMPER_H * 0.5), 0);
+bumperGroup.add(bumperCushion);
+
+const bumperStarGeo = new THREE.ExtrudeGeometry(starShape(0.135, 0.064, 0.25), {
+  depth: 0.036, bevelEnabled: true, bevelThickness: 0.010, bevelSize: 0.007, bevelSegments: 2, curveSegments: 12
+});
+bumperStarGeo.center();
+const bumperStar = new THREE.Mesh(bumperStarGeo, toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.72 }));
+bumperStar.position.set(0.01, 0.04, 0.50);
+bumperGroup.add(bumperStar);
+
+/* ---------------- 3. 5 SPLIT 3D GACHA BALLS THAT ROLL OUT & ALL POP OPEN! ---------------- */
+const balls = [];
+for (let i = 0; i < BALL_COUNT; i++){
+  const tier = i + 1; // 1★..5★
+  const cap = makeSplitCapsule(CAP_R, 0.94);
+  styleSplitCapsule(cap, tier, { splitPids: false });
+  cap.g.visible = false;
+  root.add(cap.g);
+  balls.push({
+    idx: i, tier, cap,
+    openT: 0, openVel: 0, popped: false, poppedAge: 0,
+    toyPop: 0, toyPopVel: 0,
+    toyRec: null, toyCfg: null,
+    spinAngle: (i - 2) * 0.08,
+    inspectBounce: 0,
+    squash: 0,
+    lidTiltZ: (i % 2 === 0 ? 1 : -1) * (0.06 + i * 0.014),
+  });
+}
+
+/* ---------------- Randomized 5-Ball Lineup Roll (Random Tiers + Random Stickers Every Run!) ---------------- */
+const lastPickedSlugs = new Set();
+function pickLineup(){
+  const picks = [];
+  const usedInRun = new Set();
+  for (let i = 0; i < BALL_COUNT; i++){
+    const tier = 1 + ((Math.random() * 5) | 0);
+    const pool = TIER_POOLS[tier];
+    const fresh = pool.filter(p => !usedInRun.has(p.slug) && !lastPickedSlugs.has(p.slug));
+    const avail = fresh.length ? fresh : pool.filter(p => !usedInRun.has(p.slug));
+    const pick = avail[(Math.random() * avail.length) | 0] || pool[(Math.random() * pool.length) | 0];
+    usedInRun.add(pick.slug);
+    picks.push({ ...pick, tier });
+  }
+  lastPickedSlugs.clear();
+  picks.forEach(p => lastPickedSlugs.add(p.slug));
+  return picks;
+}
+
+let activeLoadToken = 0;
+let holdWaitStart = 0;
+async function prepareRunToys(){
+  const token = ++activeLoadToken;
+  holdWaitStart = 0;
+  const picks = pickLineup();
+  for (const rec of toyCache.values()) rec.mesh.visible = false;
+  for (let i = 0; i < BALL_COUNT; i++){
+    balls[i].tier = picks[i].tier;
+    styleSplitCapsule(balls[i].cap, picks[i].tier, { splitPids: false });
+    balls[i].toyCfg = picks[i];
+    balls[i].toyRec = toyCache.get(picks[i].slug) || null;
+  }
+  // Fetch all 5 lightweight (~30 KB) holographic character stickers IN PARALLEL!
+  await Promise.all(picks.map(async (cfg, i) => {
+    if (balls[i].toyRec) return;
+    try {
+      const rec = await loadCompactToy(cfg.slug, cfg.size);
+      if (token !== activeLoadToken) return;
+      balls[i].toyRec = rec;
+    } catch {}
+  }));
+}
+
+/* ---------------- Loading State Machine & Elastic Train Physics ---------------- */
+let phase = 'loading';
+let progress = 0;
+let trainPos = 0;
+let dispProgress = 0;
+let paused = false;
+let speedMult = 1.0;
+const LOAD_BASE_DUR = 4.6;
+
+let lastDispensed = 0;
+let lastDocked = 0;
+let lastCrankTick = 0;
+let phaseT = 0;
+let tClock = 0;
+let rattle = 0;
+let machRecoil = 0;
+let machRecoilVel = 0;
+let bumperKick = 0;
+let bumperVel = 0;
+let flapAngle = 0;
+let flapVel = 0;
+let shake = 0;
+let inspectedBallIdx = -1;
+let hoveredBallIdx = -1;
+let scrubDragging = false;
+let pendingPopTimers = [];
+
+function clearPopTimers(){
+  pendingPopTimers.forEach(id => clearTimeout(id));
+  pendingPopTimers = [];
+}
+
+function easeOutBack(t, s = 1.15){
+  const p = t - 1;
+  return 1 + (s + 1) * p * p * p + s * p * p;
+}
+
+function progressToTrainPos(p){
+  const u = Math.max(0, Math.min(5, p * 5));
+  if (u >= 5) return 5;
+  const seg = Math.floor(u);
+  const f = u - seg;
+  if (f < 0.18){
+    return seg + (f / 0.18) * 0.05;
+  } else if (f < 0.86){
+    const k = (f - 0.18) / 0.68;
+    return seg + 0.05 + 0.95 * Math.min(1.035, easeOutBack(k, 0.85));
+  }
+  const rest = (f - 0.86) / 0.14;
+  return seg + 1 + (1 - rest) * 0.015 * Math.sin(rest * Math.PI);
+}
+
+function bumpPill(){
+  statusPill.classList.remove('bump');
+  void statusPill.offsetWidth;
+  statusPill.classList.add('bump');
+  setTimeout(() => statusPill.classList.remove('bump'), 280);
+}
+
+function updateUI(){
+  const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
+  canvas.setAttribute('aria-valuenow', String(pct));
+  const dispensed = Math.min(BALL_COUNT, Math.floor(trainPos + 0.55));
+  const curTier = Math.max(1, Math.min(5, Math.ceil(progress * 5) || 1));
+  const T = TIERS[curTier];
+
+  pauseBtn.hidden = (phase !== 'loading');
+
+  if (phase === 'popped'){
+    dot.classList.remove('spin');
+    if (inspectedBallIdx >= 0){
+      const b = balls[inspectedBallIdx];
+      const bt = TIERS[b.tier];
+      statusText.textContent = `${bt.tag} · ${b.toyCfg?.name || ''}`;
+      statusPill.classList.toggle('holo', bt.tagBg === 'holo');
+      statusPill.style.background = bt.tagBg === 'holo' ? '' : bt.tagBg;
+      dot.style.background = bt.cap === 'holo' ? '#a6e4ff' : bt.cap;
+    } else {
+      statusText.textContent = `100% COMPLETE · ALL 5 CAPSULES OPENED! ★`;
+      statusPill.classList.add('holo');
+      statusPill.style.background = '';
+      dot.style.background = '#5ce09e';
+    }
+    hintText.textContent = 'Tap any popped toy to inspect · Tap machine or Load again for a fresh pull';
+  } else if (phase === 'anticipate'){
+    dot.classList.add('spin');
+    statusText.textContent = `100% · POPPING ALL 5 CAPSULES…`;
+    statusPill.classList.add('holo');
+    statusPill.style.background = '';
+    dot.style.background = '#ffe27a';
+  } else {
+    dot.classList.toggle('spin', !paused);
+    statusPill.classList.remove('holo');
+    statusPill.style.background = '#ffffff';
+    dot.style.background = T.cap === 'holo' ? '#c8b8ff' : T.cap;
+    statusText.textContent = paused
+      ? `PAUSED · ${pct}% · ${dispensed} / 5 CAPSULES`
+      : `LOADING · ${pct}% · ${dispensed} / 5 CAPSULES`;
+    hintText.textContent = 'Drag along rail to scrub · Space to pause or replay';
+  }
+}
+
+function triggerSingleBallPop(b, isGrandFinale){
+  if (b.popped) return;
+  b.popped = true;
+  b.poppedAge = 0;
+  b.spinAngle = (b.idx - 2) * 0.06;
+  b.spinVel = 0;
+  b.openVel = 15.5;
+  b.toyPopVel = 17.0;
+  b.squash = 1.0;
+  styleSplitCapsule(b.cap, b.tier, { splitPids: true });
+
+  const T = TIERS[b.tier];
+  const slotIdx = BALL_COUNT - 1 - b.idx;
+  const bx = SLOT_X[slotIdx];
+  const by = RAIL_BALL_Y + 0.36;
+  const pan = -0.42 + (slotIdx / (BALL_COUNT - 1)) * 0.94;
+
+  RailSound.pop(b.tier, pan);
+  if (isGrandFinale){
+    shake = 0.22;
+    fx.triggerFissure({ x: bx, y: by + 0.1, color: T.main, holo: true, dur: 240, peak: 0.64 });
+    fx.spawnBurst({ x: bx, y: by, z: -0.30, color: T.main, core: T.core, holo: true, spikes: 18, maxScale: 3.4, dur: 540 });
+    fx.spawnWave({ x: bx, y: by, z: -0.35, color: '#a6e4ff', core: '#ffffff', holo: true, maxScale: 4.3, dur: 600, thick: 0.105 });
+    fx.burst(fx.smoke, 15, { origin: [bx, by, -0.1], speed: 5.0, colors: T.smoke, up: 0.7, life: 0.80, size: 0.88, ringR: 0.34 });
+    fx.burst(fx.streaks, 30, { origin: [bx, by, -0.05], speed: 11.8, colors: T.fx, life: 0.44, size: 0.92, ringR: 0.28 });
+    fx.burst(fx.kira, 20, { origin: [bx, by, 0.85], speed: 5.6, colors: T.fx, up: 1.0, life: 1.20, g: -1.3, size: 0.88, ringR: 0.42 });
+    fx.burst(fx.confetti, 44, { origin: [bx, by, 0.9], speed: 7.2, colors: T.fx, up: 2.4, g: -6.4, life: 1.45, ringR: 0.42 });
+    bumpPill();
+  } else {
+    shake = Math.max(shake, 0.055 + b.tier * 0.014);
+    fx.spawnBurst({ x: bx, y: by, z: -0.32, color: T.main, core: T.core, holo: false, spikes: 10 + b.tier, maxScale: 1.60 + b.tier * 0.18, dur: 400 });
+    if (b.tier >= 3){
+      fx.spawnWave({ x: bx, y: by, z: -0.38, color: T.main, core: '#ffffff', holo: false, maxScale: 2.15 + b.tier * 0.22, dur: 450, thick: 0.09 });
+    }
+    fx.burst(fx.smoke, 9 + b.tier, { origin: [bx, by, -0.1], speed: 3.6, colors: T.smoke, up: 0.65, life: 0.64, size: 0.72, ringR: 0.24 });
+    fx.burst(fx.streaks, 14 + b.tier * 2, { origin: [bx, by, -0.05], speed: 8.4, colors: T.fx, life: 0.36, size: 0.74, ringR: 0.22 });
+    fx.burst(fx.kira, 8 + b.tier * 2, { origin: [bx, by, 0.8], speed: 4.2, colors: T.fx, up: 0.9, life: 0.94, g: -1.4, size: 0.76, ringR: 0.30 });
+    fx.burst(fx.confetti, 14 + b.tier * 4, { origin: [bx, by, 0.85], speed: 5.5, colors: T.fx, up: 2.0, g: -6.4, life: 1.20, ringR: 0.26 });
+  }
+}
+
+function enterAnticipateAndPop(){
+  if (phase !== 'loading') return;
+  phase = 'anticipate';
+  paused = false;
+  pauseBtn.textContent = '❚❚ Pause';
+  phaseT = 0;
+  progress = 1;
+  trainPos = 5;
+  bumperKick = 1.0;
+  bumperVel = 9.0;
+  rattle = 1.0;
+  RailSound.setRoll(0, 0);
+  RailSound.bumper();
+  updateUI();
+
+  [45, 175].forEach((ms, k) => {
+    pendingPopTimers.push(setTimeout(() => {
+      if (phase !== 'anticipate') return;
+      RailSound.rattle(k === 0 ? 0.25 : -0.15);
+      const bx = SLOT_X[4 - k * 2] ?? SLOT_X[0];
+      fx.burst(fx.kira, 3, { origin: [bx, RAIL_BALL_Y + 0.15, 0.7], speed: 2.2, colors: ['#ffe27a','#ffffff','#a6e4ff'], life: 0.42, size: 0.65, ringR: 0.18 });
+    }, ms));
+  });
+
+  const delays = [340, 415, 490, 565, 655];
+  delays.forEach((ms, idx) => {
+    pendingPopTimers.push(setTimeout(() => {
+      if (phase !== 'anticipate' && phase !== 'popped') return;
+      if (idx === 0){
+        phase = 'popped';
+        phaseT = 0;
+        inspectedBallIdx = -1;
+        updateUI();
+      }
+      triggerSingleBallPop(balls[idx], idx === BALL_COUNT - 1);
+      if (idx === BALL_COUNT - 1){
+        rattle = 0.85;
+        machRecoilVel = -4.5;
+        updateUI();
+        emitComponentEvent('loader', 'complete', {
+          items: balls.map(b => ({ tier: b.tier, id: b.toyCfg?.slug, name: b.toyCfg?.name })),
+        });
+      }
+    }, ms));
+  });
+}
+
+function restartLoader(autoPlay = true){
+  clearPopTimers();
+  RailSound.setRoll(0, 0);
+  const wasPopped = phase === 'popped';
+  if (wasPopped){
+    RailSound.reset();
+    for (let i = 0; i < BALL_COUNT; i++){
+      fx.burst(fx.smoke, 5, { origin: [SLOT_X[i], RAIL_BALL_Y + 0.2, 0.65], speed: 2.0, colors: ['#e8e0ff','#ffffff'], up: 0.35, life: 0.50, size: 0.56, ringR: 0.12 });
+    }
+  } else if (progress > 0.02){
+    RailSound.reset();
+  }
+  phase = 'loading';
+  progress = 0;
+  dispProgress = 0;
+  trainPos = 0;
+  lastDispensed = 0;
+  lastDocked = 0;
+  lastCrankTick = 0;
+  phaseT = 0;
+  paused = !autoPlay;
+  pauseBtn.textContent = paused ? '▶ Resume' : '❚❚ Pause';
+  inspectedBallIdx = -1;
+  hoveredBallIdx = -1;
+  rattle = 0.95;
+  machRecoilVel = -3.2;
+
+  for (const b of balls){
+    b.openT = 0; b.openVel = 0; b.popped = false; b.poppedAge = 0;
+    b.toyPop = 0; b.toyPopVel = 0;
+    b.inspectBounce = 0; b.squash = 0;
+    b.cap.g.visible = false;
+    b.cap.topPivot.position.set(0, 0, 0); b.cap.topPivot.rotation.set(0, 0, 0);
+    b.cap.botPivot.position.set(0, 0, 0); b.cap.botPivot.rotation.set(0, 0, 0);
+    styleSplitCapsule(b.cap, b.tier, { splitPids: false });
+  }
+  pipMeshes.forEach(m => { m.userData.lit = false; m.userData.pop = 0; });
+  prepareRunToys();
+  updateUI();
+}
+
+/* ---------------- Pointer Scrubbing on Rail + Toy Inspection + Machine Tap ---------------- */
+const ptr = new THREE.Vector2();
+function screenToWorld(e){
+  const r = canvas.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const v = new THREE.Vector3(ptr.x, ptr.y, 0.5).unproject(camera);
+  const d = v.sub(camera.position).normalize();
+  return camera.position.clone().addScaledVector(d, -camera.position.z / d.z);
+}
+
+function findHitPoppedBall(wp){
+  if (phase !== 'popped') return -1;
+  let best = -1, bestD = 0.68;
+  for (let i = 0; i < BALL_COUNT; i++){
+    const bx = SLOT_X[BALL_COUNT - 1 - i];
+    const dist = Math.hypot(wp.x - bx, (wp.y - (RAIL_BALL_Y + 0.46)) * 0.72);
+    if (dist < bestD){ bestD = dist; best = i; }
+  }
+  return best;
+}
+
+function scrubFromWorldX(wx){
+  const raw = (wx - (SLOT_X[0] - 0.52)) / (SLOT_X[4] + 0.42 - (SLOT_X[0] - 0.52));
+  const nextP = Math.max(0, Math.min(1, raw));
+  if (phase !== 'loading'){
+    clearPopTimers();
+    phase = 'loading';
+    inspectedBallIdx = -1;
+    for (const b of balls){
+      b.openT = 0; b.openVel = 0; b.popped = false; b.poppedAge = 0;
+      b.toyPop = 0; b.toyPopVel = 0;
+      b.cap.topPivot.position.set(0, 0, 0); b.cap.topPivot.rotation.set(0, 0, 0);
+      b.cap.botPivot.position.set(0, 0, 0); b.cap.botPivot.rotation.set(0, 0, 0);
+      styleSplitCapsule(b.cap, b.tier, { splitPids: false });
+      if (b.toyRec) b.toyRec.mesh.visible = false;
+    }
+  }
+  progress = nextP;
+  if (progress >= 0.996){
+    enterAnticipateAndPop();
+  } else {
+    updateUI();
+  }
+}
+
+canvas.addEventListener('pointerdown', e => {
+  const wp = screenToWorld(e);
+  if (wp.x < -1.10){
+    restartLoader(true);
+    return;
+  }
+  if (phase === 'popped' && wp.y > -0.45){
+    const hit = findHitPoppedBall(wp);
+    if (hit >= 0){
+      const b = balls[hit];
+      inspectedBallIdx = hit;
+      b.inspectBounce = 1.0;
+      const T = TIERS[b.tier];
+      const slotIdx = BALL_COUNT - 1 - b.idx;
+      const bx = SLOT_X[slotIdx];
+      const pan = -0.42 + (slotIdx / (BALL_COUNT - 1)) * 0.94;
+      RailSound.pop(b.tier, pan);
+      fx.burst(fx.kira, 7 + b.tier, { origin: [bx, RAIL_BALL_Y + 0.58, 0.85], speed: 3.4, colors: T.fx, up: 0.9, life: 0.72, g: -1.4, size: 0.72, ringR: 0.25 });
+      updateUI();
+      bumpPill();
+      return;
+    }
+  }
+  scrubDragging = true;
+  paused = true;
+  pauseBtn.textContent = '▶ Resume';
+  canvas.classList.add('dragging');
+  canvas.setPointerCapture(e.pointerId);
+  scrubFromWorldX(wp.x);
+});
+
+canvas.addEventListener('pointermove', e => {
+  const wp = screenToWorld(e);
+  if (scrubDragging){
+    scrubFromWorldX(wp.x);
+    return;
+  }
+  if (phase === 'popped'){
+    const hit = wp.y > -0.45 ? findHitPoppedBall(wp) : -1;
+    hoveredBallIdx = hit;
+    canvas.classList.toggle('hover-toy', hit >= 0 || wp.x < -1.10);
+  } else {
+    hoveredBallIdx = -1;
+    canvas.classList.remove('hover-toy');
+  }
+});
+
+canvas.addEventListener('pointerup', () => {
+  if (!scrubDragging) return;
+  scrubDragging = false;
+  canvas.classList.remove('dragging');
+  if (phase === 'loading' && progress < 0.995){
+    paused = false;
+    pauseBtn.textContent = '❚❚ Pause';
+    updateUI();
+  }
+});
+
+reloadBtn.addEventListener('click', () => restartLoader(true));
+statusPill.addEventListener('click', () => {
+  if (phase === 'popped') restartLoader(true);
+  else {
+    paused = !paused;
+    pauseBtn.textContent = paused ? '▶ Resume' : '❚❚ Pause';
+    RailSound.crank(paused ? 0 : 2);
+    if (paused) RailSound.setRoll(0, 0);
+    updateUI();
+  }
+});
+pauseBtn.addEventListener('click', () => {
+  if (phase !== 'loading') return;
+  paused = !paused;
+  pauseBtn.textContent = paused ? '▶ Resume' : '❚❚ Pause';
+  RailSound.crank(paused ? 0 : 2);
+  if (paused) RailSound.setRoll(0, 0);
+  updateUI();
+});
+const SPEEDS = [1.0, 2.0, 0.5];
+let speedIdx = 0;
+speedBtn.addEventListener('click', () => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  speedMult = SPEEDS[speedIdx];
+  speedBtn.textContent = `⚡ Speed: ${speedMult}×`;
+  speedBtn.classList.toggle('on', speedMult !== 1.0);
+  RailSound.crank(speedIdx + 1);
+});
+function toggleSound(){
+  RailSound.unlock();
+  RailSound.setEnabled(!RailSound.enabled);
+  soundBtn.textContent = RailSound.enabled ? '🔊 Sound' : '🔇 Muted';
+  soundBtn.classList.toggle('on', RailSound.enabled);
+  soundBtn.setAttribute('aria-pressed', String(RailSound.enabled));
+  if (RailSound.enabled) RailSound.crank(2);
+}
+soundBtn.addEventListener('click', toggleSound);
+
+addEventListener('keydown', e => {
+  if (e.key === ' '){
+    e.preventDefault();
+    if (phase === 'popped') restartLoader(true);
+    else { paused = !paused; pauseBtn.textContent = paused ? '▶ Resume' : '❚❚ Pause'; if (paused) RailSound.setRoll(0, 0); updateUI(); }
+  } else if (e.key === 'r' || e.key === 'R'){
+    restartLoader(true);
+  } else if (e.key === 'm' || e.key === 'M'){
+    toggleSound();
+  } else if (e.key === 'ArrowRight'){
+    e.preventDefault();
+    paused = true; pauseBtn.textContent = '▶ Resume';
+    scrubFromWorldX((SLOT_X[0] - 0.52) + Math.min(1, progress + 0.05) * (SLOT_X[4] + 0.42 - (SLOT_X[0] - 0.52)));
+  } else if (e.key === 'ArrowLeft'){
+    e.preventDefault();
+    paused = true; pauseBtn.textContent = '▶ Resume';
+    scrubFromWorldX((SLOT_X[0] - 0.52) + Math.max(0, progress - 0.05) * (SLOT_X[4] + 0.42 - (SLOT_X[0] - 0.52)));
+  }
+});
+
+prepareRunToys();
+updateUI();
+
+/* ---------------- Main 60fps Render & Simulation Loop ---------------- */
+const fillColCur = new THREE.Color('#68c3ff'), fillShCur = new THREE.Color('#488ed6'), fillDpCur = new THREE.Color('#3469a8');
+const fillColTgt = new THREE.Color('#68c3ff'), fillShTgt = new THREE.Color('#488ed6'), fillDpTgt = new THREE.Color('#3469a8');
+const _wp = new THREE.Vector3();
+let last = performance.now();
+let fpsSmooth = 60;
+
+const isCanvasActive = watchCanvasActive(canvas, () => requestAnimationFrame(frame));
+function frame(now){
+  if (!isCanvasActive()) return;
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  last = now;
+  if (dt > 0.001) fpsSmooth += (1 / dt - fpsSmooth) * 0.1;
+  tClock += dt;
+  phaseT += dt;
+  holoTime.value += dt;
+
+  drainOneGpuUpload();
+
+  if (phase === 'loading' && !paused && !scrubDragging && !window.__freeze){
+    const segFrac = (progress * 5) % 1;
+    const pace = segFrac < 0.18 ? 0.78 : (segFrac < 0.85 ? 1.15 : 0.90);
+    const nextP = Math.min(1, progress + (dt / LOAD_BASE_DUR) * speedMult * pace);
+    const allToysReady = balls.every(b => !!b.toyRec);
+    // Readiness guard: if a slow cellular network is still finishing a toy sprite, hold gently at 99% (max 4s) so no bowl ever pops empty!
+    if (nextP >= 0.992 && !allToysReady){
+      if (!holdWaitStart) holdWaitStart = now;
+      if (now - holdWaitStart < 4000){
+        progress = 0.99;
+        updateUI();
+      } else {
+        progress = 1;
+        enterAnticipateAndPop();
+      }
+    } else {
+      progress = nextP;
+      if (progress >= 1){
+        enterAnticipateAndPop();
+      } else {
+        updateUI();
+      }
+    }
+  }
+
+  dispProgress += (progress - dispProgress) * Math.min(1, dt * 16);
+  const prevTrainPos = trainPos;
+  const targetTrain = phase === 'loading' ? progressToTrainPos(progress) : 5.0;
+  trainPos += (targetTrain - trainPos) * Math.min(1, dt * 20);
+  if (Math.abs(targetTrain - trainPos) < 0.0005) trainPos = targetTrain;
+  const trainVel = dt > 0.001 ? Math.abs(trainPos - prevTrainPos) / dt : 0;
+
+  if (phase === 'loading'){
+    // Physically locked to every 90° quarter-turn of the 3D crank wheel (20 tactile ratchet clicks across 5 full turns!)
+    const crankTick = Math.floor(dispProgress * 20);
+    if (crankTick !== lastCrankTick && dispProgress > 0.005){
+      RailSound.crank(Math.abs(crankTick));
+    }
+    lastCrankTick = crankTick;
+
+    // Continuous velocity-coupled hollow-capsule-on-rails rolling bed!
+    if (trainPos > 0.08 && trainVel > 0.14 && !window.__freeze){
+      const rollPan = -0.35 + (Math.min(5, trainPos) / 5) * 0.78;
+      RailSound.setRoll(Math.min(1, trainVel / 1.85), rollPan);
+    } else {
+      RailSound.setRoll(0, 0);
+    }
+
+    const dispensedNow = Math.min(BALL_COUNT, Math.floor(trainPos + 0.80));
+    if (dispensedNow > lastDispensed){
+      for (let k = lastDispensed; k < dispensedNow; k++){
+        const tier = balls[k]?.tier || 1;
+        RailSound.dispense(tier);
+        rattle = Math.max(rattle, 0.88);
+        machRecoilVel = -5.0;
+        flapVel = 14.5;
+        const T = TIERS[tier];
+        fx.burst(fx.smoke, 7, { origin: [-0.94, RAIL_BALL_Y + 0.08, 0.45], speed: 2.3, colors: T.smoke, up: 0.45, life: 0.48, size: 0.56, ringR: 0.12 });
+      }
+    }
+    lastDispensed = dispensedNow;
+
+    const dockedNow = Math.min(BALL_COUNT, Math.floor(trainPos + 0.03));
+    if (dockedNow > lastDocked && dockedNow > 0 && dockedNow < BALL_COUNT){
+      RailSound.clack(dockedNow - 1);
+      const leadSlotX = SLOT_X[Math.min(BALL_COUNT - 1, dockedNow - 1)];
+      fx.burst(fx.smoke, 4, { origin: [leadSlotX, RAIL_BALL_Y - 0.34, 0.35], speed: 1.4, colors: ['#ede6ff','#ffffff'], up: 0.2, life: 0.36, size: 0.42, ringR: 0.08 });
+      if (balls[dockedNow - 1]) balls[dockedNow - 1].squash = 0.58;
+    }
+    lastDocked = dockedNow;
+  } else {
+    RailSound.setRoll(0, 0);
+  }
+
+  rattle = Math.max(0, rattle - dt * 1.9);
+  shake *= Math.exp(-13 * dt);
+
+  machRecoilVel += (0 - machRecoil) * 210 * dt;
+  machRecoilVel *= Math.exp(-15 * dt);
+  machRecoil += machRecoilVel * dt;
+
+  bumperVel += (0 - bumperKick) * 240 * dt;
+  bumperVel *= Math.exp(-14 * dt);
+  bumperKick += bumperVel * dt;
+
+  let flapPush = 0;
+  for (let i = 0; i < BALL_COUNT; i++){
+    const bx = SLOT_X[0] + (trainPos - 1 - i) * SLOT_STEP;
+    if (bx > -1.44 && bx < -0.66){
+      const mid = 1 - Math.abs(bx - (-1.02)) / 0.40;
+      flapPush = Math.max(flapPush, Math.max(0, mid) * 1.25);
+    }
+  }
+  flapVel += (flapPush - flapAngle) * 260 * dt;
+  flapVel *= Math.exp(-14 * dt);
+  flapAngle = Math.max(-0.02, Math.min(1.40, flapAngle + flapVel * dt));
+  flapPivot.rotation.z = flapAngle;
+
+  // Hover levitation on pure white (subtle clean angle so long horizontal rails render razor-straight!)
+  const bob = window.__freeze ? 0 : Math.sin(tClock * 1.75);
+  root.position.set(
+    (Math.random() - 0.5) * shake,
+    0.04 + bob * 0.085 + (Math.random() - 0.5) * shake,
+    0
+  );
+  root.rotation.y = window.__freeze ? 0.0 : Math.sin(tClock * 0.55) * 0.032;
+  root.rotation.x = window.__freeze ? 0.025 : 0.025 + Math.sin(tClock * 1.05) * 0.012;
+  hoverShadow.scale.setScalar(1.0 - bob * 0.065);
+  hoverShadow.material.uniforms.uOp.value = 0.22 - bob * 0.04;
+
+  // Machine recoil (stays seamlessly connected to railBed!)
+  const rec = Math.max(-0.14, Math.min(0.08, machRecoil * 0.045));
+  machRoot.position.set(MACH_X + rec, MACH_Y, 0);
+  const mSquash = -rec * 0.50;
+  machRoot.scale.set(MACH_SCALE * (1 - mSquash * 0.45), MACH_SCALE * (1 + mSquash * 0.38), MACH_SCALE);
+  crankRotor.rotation.z = -dispProgress * Math.PI * 10.0;
+
+  // Update 5 rarity pips on cabinet faceplate
+  const litPips = Math.min(BALL_COUNT, Math.floor(trainPos + 0.20));
+  pipMeshes.forEach((m, idx) => {
+    const lit = idx < litPips || phase !== 'loading';
+    if (lit && !m.userData.lit) m.userData.pop = 1.0;
+    m.userData.lit = lit;
+    m.userData.pop *= Math.exp(-11 * dt);
+    const sc = 1 + m.userData.pop * 0.42;
+    m.scale.set(sc, sc, 0.62 * sc);
+    const u = m.material.uniforms;
+    if (lit){
+      const T = TIERS[balls[idx]?.tier || 1];
+      if (T.cap === 'holo'){
+        u.holo.value = 0.0; u.color.value.set('#ffe27a'); u.shade.value.set('#f0be43'); u.deepShade.value.set('#d49a22');
+      } else {
+        u.holo.value = 0.0; u.color.value.set(T.cap); u.shade.value.set(T.capShade); u.deepShade.value.set(T.capShade).multiplyScalar(0.72);
+      }
+    } else {
+      u.holo.value = 0.0; u.color.value.set('#e6deff'); u.shade.value.set('#cfc2f5'); u.deepShade.value.set('#b3a1e6');
+    }
+  });
+
+  // Deplete & rattle dome capsules inside glass dome
+  const dispensedCount = Math.min(BALL_COUNT, Math.floor(trainPos + 0.55));
+  const hideCount = dispensedCount * 2;
+  domeCaps.forEach((c, idx) => {
+    const show = idx >= hideCount;
+    c.g.visible = show;
+    if (!show) return;
+    const amp = rattle * 0.068 + (phase === 'anticipate' ? 0.038 : 0);
+    const settle = Math.min(0.11, dispensedCount * 0.02);
+    c.g.position.set(
+      c.base.x - settle + Math.sin(tClock * 46 + idx) * amp,
+      c.base.y + Math.cos(tClock * 39 + idx * 1.9) * amp,
+      c.base.z + Math.sin(tClock * 42 + idx * 2.3) * amp
+    );
+    if (amp > 0.005) c.g.rotation.z += amp * dt * 28 * (idx % 2 ? 1 : -1);
+  });
+
+  // Recessed rail progress fill strip matches the latest dispensed randomized ball's rarity!
+  const leadIdx = Math.max(0, Math.min(BALL_COUNT - 1, Math.ceil(dispProgress * BALL_COUNT) - 1));
+  const curTier = balls[leadIdx]?.tier || 1;
+  const Tcur = TIERS[curTier];
+  const fu = fillMat.uniforms;
+  if (Tcur.cap === 'holo' || phase !== 'loading'){
+    fu.holo.value = 1.0;
+  } else {
+    fu.holo.value = 0.0;
+    fillColTgt.set(Tcur.cap); fillShTgt.set(Tcur.capShade); fillDpTgt.set(Tcur.capShade).multiplyScalar(0.72);
+    fillColCur.lerp(fillColTgt, Math.min(1, dt * 12));
+    fillShCur.lerp(fillShTgt, Math.min(1, dt * 12));
+    fillDpCur.lerp(fillDpTgt, Math.min(1, dt * 12));
+    fu.color.value.copy(fillColCur); fu.shade.value.copy(fillShCur); fu.deepShade.value.copy(fillDpCur);
+  }
+  const fillW = Math.max(0.01, (FILL_X1 - FILL_X0) * dispProgress);
+  const showFill = dispProgress > 0.008;
+  fillBar.visible = fillCapL.visible = fillCapR.visible = showFill;
+  fillBar.scale.x = fillW;
+  fillBar.position.x = FILL_X0 + fillW * 0.5;
+  fillCapR.position.x = FILL_X0 + fillW;
+
+  // Yellow end-bumper spring bounce (clamped so it never detaches from railBed!)
+  const bk = Math.max(-0.04, Math.min(0.075, bumperKick * 0.095));
+  bumperGroup.position.x = BUMPER_X0 + bk;
+  bumperPad.scale.set(1 - bk * 0.9, 1 + bk * 0.55, 1 + bk * 0.3);
+
+  // 4. Update all 5 rolling / anticipating / popped gacha capsules tangent to the twin rails!
+  const antT = phase === 'anticipate' ? Math.min(1, phaseT / 0.34) : 0;
+  for (let i = 0; i < BALL_COUNT; i++){
+    const b = balls[i];
+    const rel = trainPos - i;
+    if (rel <= 0.02){
+      b.cap.g.visible = false;
+      if (b.toyRec) b.toyRec.mesh.visible = false;
+      continue;
+    }
+    b.cap.g.visible = true;
+    const x = SLOT_X[0] + (rel - 1) * SLOT_STEP;
+    const emerge = Math.min(1, rel / 0.36);
+    const hop = (rel > 0.10 && rel < 0.85) ? Math.sin(((rel - 0.10) / 0.75) * Math.PI) * 0.075 : 0;
+
+    const jx = phase === 'anticipate' ? Math.sin(tClock * 68 + i * 2.1) * 0.028 * antT : 0;
+    const jy = phase === 'anticipate' ? Math.abs(Math.sin(tClock * 52 + i * 1.7)) * 0.032 * antT : 0;
+    const antSq = phase === 'anticipate' ? 0.12 * antT : 0;
+
+    const tgtOpen = b.popped ? 1 : 0;
+    b.openVel += (tgtOpen - b.openT) * 220 * dt;
+    b.openVel *= Math.exp(-13.2 * dt);
+    b.openT = Math.max(0, Math.min(1.24, b.openT + b.openVel * dt));
+
+    const tgtPop = (b.popped && b.openT > 0.22) ? 1 : 0;
+    b.toyPopVel += (tgtPop - b.toyPop) * 230 * dt;
+    b.toyPopVel *= Math.exp(-12.5 * dt);
+    b.toyPop = Math.max(0, Math.min(1.24, b.toyPop + b.toyPopVel * dt));
+
+    if (b.popped) b.poppedAge += dt;
+    b.squash *= Math.exp(-13 * dt);
+    b.inspectBounce *= Math.exp(-10 * dt);
+
+    const scBase = 0.62 + 0.38 * emerge;
+    const sq = b.squash * 0.11 + antSq;
+    // Keep bottom of capsule cleanly tangent to the twin rails during squash!
+    const sqYOff = -CAP_R * sq * 0.85;
+    b.cap.g.position.set(x + jx, RAIL_BALL_Y + hop + jy + sqYOff, 0);
+    b.cap.g.scale.set(scBase * (1 + sq * 0.78), scBase * (1 - sq * 0.85), scBase * (1 + sq * 0.35));
+
+    const rollZ = -(rel - 1) * Math.PI * 2 * (1 - Math.min(1, b.openT * 1.8));
+    b.cap.g.rotation.set(0, 0, rollZ);
+
+    // Hinged clamshell lid opens high & back behind each toy; bottom bowl stays tangent ON the rails (no rail clipping!)
+    const lid = Math.max(0, b.openT);
+    b.cap.topPivot.position.set(0, lid * 0.60, -lid * 0.28);
+    b.cap.topPivot.rotation.set(-lid * 0.86, 0, b.lidTiltZ * lid);
+    b.cap.botPivot.position.set(0, 0, 0);
+    b.cap.botPivot.rotation.set(lid * 0.08, 0, 0);
+    b.cap.botMat.uniforms.partId.value = b.openT > 0.03 ? b.cap.pidBot : b.cap.pidTop;
+  }
+
+  root.updateMatrixWorld(true);
+  machBodyGroup.matrixWorld.decompose(domeOverlayAnchor.position, domeOverlayAnchor.quaternion, domeOverlayAnchor.scale);
+
+  // 5. Position & animate all 5 180-frame Capsule Club toys
+  for (let i = 0; i < BALL_COUNT; i++){
+    const b = balls[i];
+    if (!b.toyRec) continue;
+    const show = b.toyPop > 0.03;
+    b.toyRec.mesh.visible = show;
+    if (!show) continue;
+    b.cap.botPivot.getWorldPosition(_wp);
+    const isHov = (hoveredBallIdx === i || inspectedBallIdx === i);
+    if (!window.__freeze){
+      const ramp = Math.max(0, Math.min(1, (b.poppedAge - 0.32) / 0.55));
+      const easeRamp = ramp * ramp * (3 - 2 * ramp);
+      const tgtSpin = isHov ? 2.10 : (1.05 * easeRamp);
+      b.spinVel = (b.spinVel ?? 0) + (tgtSpin - (b.spinVel ?? 0)) * Math.min(1, dt * 8.5);
+      b.spinAngle += dt * b.spinVel;
+    }
+    b.toyRec.setAngle(b.spinAngle);
+    const s = Math.max(0.01, b.toyPop) * (1 + b.inspectBounce * 0.22 + (hoveredBallIdx === i ? 0.08 : 0));
+    const waveBob = window.__freeze ? 0 : Math.sin(tClock * 3.1 - i * 0.85) * 0.045;
+    b.toyRec.mesh.scale.setScalar(s);
+    b.toyRec.mesh.position.set(_wp.x, _wp.y + (b.toyCfg?.yOff || 0.44) * s + 0.12 + waveBob + b.inspectBounce * 0.26, _wp.z + 0.36);
+  }
+
+  if (phase === 'popped' && !window.__freeze && Math.random() < dt * 6){
+    const rx = SLOT_X[0] - 0.3 + Math.random() * (SLOT_X[4] - SLOT_X[0] + 0.6);
+    fx.burst(fx.kira, 1, { origin: [rx, RAIL_BALL_Y + 0.3 + Math.random() * 1.1, 0.8], speed: 0.9, colors: TIERS[5].fx, up: 0.8, life: 0.85, size: 0.66, ringR: 0 });
+  }
+
+  fx.step(dt);
+
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear(true, true, false);
+  renderer.render(bgScene, camera);
+  ink.render(mainScene, camera);
+  renderer.render(overlayScene, camera);
+  renderer.render(spriteScene, camera);
+  renderer.render(fxScene, camera);
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- QA / Demo Hooks ---------------- */
+window.__ready = true;
+window.__setProgress = (p, { pause = true } = {}) => {
+  clearPopTimers();
+  RailSound.setRoll(0, 0);
+  paused = pause;
+  pauseBtn.textContent = paused ? '▶ Resume' : '❚❚ Pause';
+  phase = 'loading';
+  inspectedBallIdx = -1;
+  progress = Math.max(0, Math.min(1, p));
+  dispProgress = progress;
+  trainPos = progressToTrainPos(progress);
+  lastCrankTick = Math.floor(progress * 20);
+  lastDispensed = Math.min(BALL_COUNT, Math.floor(trainPos + 0.80));
+  lastDocked = Math.min(BALL_COUNT, Math.floor(trainPos + 0.03));
+  for (const b of balls){
+    b.openT = 0; b.openVel = 0; b.popped = false; b.poppedAge = 0;
+    b.toyPop = 0; b.toyPopVel = 0;
+    b.cap.topPivot.position.set(0, 0, 0); b.cap.topPivot.rotation.set(0, 0, 0);
+    b.cap.botPivot.position.set(0, 0, 0); b.cap.botPivot.rotation.set(0, 0, 0);
+    styleSplitCapsule(b.cap, b.tier, { splitPids: false });
+    if (b.toyRec) b.toyRec.mesh.visible = false;
+  }
+  for (const sys of fx.systems){ sys.ps.length = 0; sys.mesh.count = 0; }
+  for (const r of [...fx.active]){ r.parent.remove(r.m); r.mat.dispose(); fx.active.delete(r); }
+  fx.fissure.material.uniforms.a.value = 0; fx._fiss = null;
+  updateUI();
+};
+window.__triggerFinish = () => {
+  progress = 1; dispProgress = 1; trainPos = 5; phase = 'loading';
+  enterAnticipateAndPop();
+};
+window.__popAllInstant = () => {
+  clearPopTimers();
+  RailSound.setRoll(0, 0);
+  progress = 1; dispProgress = 1; trainPos = 5;
+  phase = 'popped'; phaseT = 2.0; inspectedBallIdx = -1;
+  for (const b of balls){
+    b.popped = true; b.poppedAge = 0.2; b.spinAngle = (b.idx - 2) * 0.06;
+    b.openT = 1; b.openVel = 0; b.toyPop = 1; b.toyPopVel = 0;
+    styleSplitCapsule(b.cap, b.tier, { splitPids: true });
+  }
+  for (const sys of fx.systems){ sys.ps.length = 0; sys.mesh.count = 0; }
+  for (const r of [...fx.active]){ r.parent.remove(r.m); r.mat.dispose(); fx.active.delete(r); }
+  fx.fissure.material.uniforms.a.value = 0; fx._fiss = null;
+  updateUI();
+};
+window.__restart = (autoPlay = true) => restartLoader(autoPlay);
+window.__state = () => ({
+  phase, progress: Number(progress.toFixed(3)), trainPos: Number(trainPos.toFixed(3)),
+  popped: balls.filter(b => b.popped).length,
+  toysReady: balls.filter(b => !!b.toyRec).length,
+  fps: Number(fpsSmooth.toFixed(1)),
+});
+
+window.addEventListener('message', e => {
+  if (e.data?.type === 'cc:reload') restartLoader(true);
+});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

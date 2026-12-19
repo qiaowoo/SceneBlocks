@@ -1,0 +1,1662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Capsule Club · Capsule Dropzone (3D File Drop Chamber)</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root{
+    --ink:#3d2470; --cream:#fff8ee; --butter:#ffe27a; --pink:#ff9bc8; --mint:#a8f0cf;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; height:100%; background:#ffffff;
+    font-family:Fredoka,system-ui,-apple-system,sans-serif; color:var(--ink);
+    overflow:hidden; user-select:none; -webkit-user-select:none;
+  }
+  #stage{
+    position:fixed; inset:0; width:100%; height:100%; display:block;
+    cursor:default; touch-action:none;
+  }
+  #fileInput{ display:none; }
+
+  /* Full-screen soft drop halo when dragging an OS file */
+  .drop-veil{
+    position:fixed; inset:14px; border:3.5px dashed var(--pink); border-radius:28px;
+    background:rgba(255, 248, 238, 0.22); pointer-events:none; z-index:9;
+    opacity:0; transform:scale(0.985);
+    transition:opacity .2s, transform .22s cubic-bezier(.34,1.4,.64,1);
+  }
+  .drop-veil.active{ opacity:1; transform:scale(1); }
+
+  /* Left-side Tactile Draggable Demo File Shelf! */
+  .demo-shelf{
+    position:fixed;
+    left:max(18px, calc(50% - 395px));
+    top:44%;
+    transform:translateY(-50%);
+    z-index:13;
+    display:flex; flex-direction:column; align-items:center; gap:12px;
+    transition:opacity .26s, transform .26s;
+  }
+  .shelf-label{
+    font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--ink); background:var(--butter);
+    border:2px solid var(--ink); border-radius:999px;
+    padding:3px 10px; box-shadow:0 2.5px 0 var(--ink);
+    white-space:nowrap;
+  }
+  .file-slot{
+    position:relative; width:106px; height:118px;
+    border-radius:18px; border:2.5px dashed rgba(61,36,112,.22);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .drag-file{
+    position:relative; width:104px; height:116px;
+    background:var(--cream);
+    border:2.6px solid var(--ink);
+    border-radius:16px 26px 16px 16px;
+    box-shadow:0 5px 0 var(--ink);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    padding:8px 6px 6px;
+    cursor:grab; touch-action:none;
+    transition:transform .16s cubic-bezier(.34,1.5,.64,1), box-shadow .16s, opacity .18s;
+  }
+  .drag-file::after{
+    /* Cute dog-ear fold corner */
+    content:''; position:absolute; top:-2px; right:-2px; width:20px; height:20px;
+    background:var(--butter); border-left:2.4px solid var(--ink); border-bottom:2.4px solid var(--ink);
+    border-bottom-left-radius:8px; border-top-right-radius:14px;
+  }
+  .drag-file:hover{
+    transform:translateY(-3px) rotate(-2deg);
+    box-shadow:0 8px 0 var(--ink);
+  }
+  .drag-file.is-placeholder{ opacity:0.25; pointer-events:none; transform:scale(0.95); }
+  .df-icon{
+    width:58px; height:58px; border-radius:12px;
+    border:2px solid var(--ink); background:#ffffff;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; position:relative;
+  }
+  .df-icon img{ width:50px; height:50px; object-fit:contain; pointer-events:none; }
+  .df-icon.holo-bg{
+    background:linear-gradient(125deg,#fff6c8,#ffd6ec,#ccf4ff,#e0d4ff,#fff6c8);
+    background-size:220% 220%; animation:holoShift 2.6s linear infinite;
+    font-size:28px;
+  }
+  .df-name{
+    font-size:10.5px; font-weight:700; color:var(--ink);
+    max-width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .df-badge{
+    position:absolute; top:-8px; left:-8px;
+    font-size:9.5px; font-weight:700; padding:1.5px 6px;
+    border-radius:999px; border:2px solid var(--ink); background:var(--mint);
+    color:var(--ink); box-shadow:0 2px 0 var(--ink);
+  }
+  .df-badge.b5{
+    background:linear-gradient(120deg,#fff6c8,#ffd6ec,#ccf4ff,#e0d4ff);
+  }
+
+  /* Floating Live Drag Ghost Card following pointer 1:1 */
+  #dragGhost{
+    position:fixed; left:0; top:0; z-index:999; pointer-events:none;
+    display:none; will-change:transform;
+  }
+  #dragGhost .drag-file{
+    cursor:grabbing;
+    box-shadow:0 12px 0 rgba(61,36,112,.92), 0 18px 28px rgba(61,36,112,.22);
+  }
+
+  /* Bottom Minimal Capsule Club Controls & Status Bar */
+  .hud{
+    position:fixed; left:50%; bottom:max(22px, env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    z-index:12; display:flex; flex-direction:column; align-items:center; gap:10px;
+    pointer-events:none; width:max-content; max-width:calc(100vw - 24px);
+  }
+  .pill{
+    display:inline-flex; align-items:center; gap:9px;
+    padding:8px 18px; border-radius:999px;
+    background:#ffffff; border:2.4px solid var(--ink);
+    box-shadow:0 3.5px 0 var(--ink);
+    font-weight:700; font-size:13.5px; letter-spacing:.02em; color:var(--ink);
+    white-space:nowrap; max-width:calc(100vw - 28px); overflow:hidden; text-overflow:ellipsis;
+    transition:background .22s, transform .18s cubic-bezier(.34,1.5,.64,1);
+  }
+  .pill.hot{ background:var(--butter); transform:scale(1.05); }
+  .pill.holo{
+    background:linear-gradient(120deg,#fff6c8,#ffd6ec,#ccf4ff,#e0d4ff,#fff6c8);
+    background-size:240% 240%; animation:holoShift 2.6s linear infinite;
+  }
+  .pill.bump{ animation:pillBump .28s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pillBump{ 0%{transform:scale(1)} 42%{transform:scale(1.07)} 100%{transform:scale(1)} }
+  @keyframes holoShift{ 0%{background-position:0% 50%} 100%{background-position:240% 50%} }
+
+  .pill-dot{
+    width:10px; height:10px; border-radius:50%;
+    border:2px solid var(--ink); background:#b983ff; flex:none;
+  }
+  .pill-dot.pulse{ animation:dotPulse .65s ease-in-out infinite alternate; }
+  @keyframes dotPulse{ from{transform:scale(.85)} to{transform:scale(1.22)} }
+  .pill-badge{
+    font-size:11px; font-weight:700; letter-spacing:.04em;
+    padding:2px 8px; border-radius:999px;
+    border:2px solid var(--ink); background:var(--mint); color:var(--ink);
+    flex:none;
+  }
+  .pill-badge:empty{ display:none; }
+
+  .controls{
+    display:flex; flex-wrap:wrap; justify-content:center; gap:9px; pointer-events:auto;
+  }
+  .btn{
+    appearance:none; font:inherit; font-weight:700; font-size:13px; letter-spacing:.015em;
+    color:var(--ink); background:var(--cream);
+    border:2.2px solid var(--ink); border-radius:999px;
+    padding:7px 15px; cursor:pointer; box-shadow:0 3px 0 var(--ink);
+    display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+    transition:transform .1s, box-shadow .1s, background .15s;
+    touch-action:manipulation;
+  }
+  .btn:hover{ transform:translateY(-1px); box-shadow:0 4px 0 var(--ink); background:#ffffff; }
+  .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--ink); }
+  .btn.mint{ background:var(--mint); }
+  .btn.pink{ background:var(--pink); }
+  .btn.sound-on{ background:var(--butter); }
+  .btn.sound-off{ background:#efeaf8; opacity:.82; }
+  .hint{
+    font-size:11.5px; font-weight:600; color:rgba(61,36,112,.58);
+    letter-spacing:.015em; text-align:center;
+  }
+
+  @media (max-width:680px){
+    .demo-shelf{
+      left:12px; top:42%;
+      transform:translateY(-50%);
+      flex-direction:column; gap:8px;
+    }
+    .shelf-label{ font-size:9px; padding:2px 7px; }
+    .file-slot{ width:80px; height:88px; border-radius:14px; }
+    .drag-file{ width:78px; height:86px; padding:5px 4px 4px; border-radius:13px 20px 13px 13px; gap:3px; box-shadow:0 4px 0 var(--ink); }
+    .drag-file::after{ width:15px; height:15px; }
+    .df-icon{ width:40px; height:40px; border-radius:9px; }
+    .df-icon img{ width:34px; height:34px; }
+    .df-icon.holo-bg{ font-size:20px; }
+    .df-name{ font-size:9px; max-width:70px; }
+    .df-badge{ font-size:8.5px; padding:1px 5px; top:-6px; left:-6px; }
+    .controls{ flex-wrap:wrap; }
+    .pill{ font-size:12px; padding:5.5px 12px; }
+    .btn{ font-size:11.5px; padding:4.5px 9px; }
+    .hint{ font-size:10.5px; }
+  }
+  @media (max-width:440px){
+    .demo-shelf{ left:8px; top:41%; gap:6px; }
+    .shelf-label{ display:none; }
+    .file-slot{ width:68px; height:76px; }
+    .drag-file{ width:66px; height:74px; }
+    .df-icon{ width:34px; height:34px; }
+    .df-icon img{ width:28px; height:28px; }
+    .df-name{ font-size:8.5px; max-width:58px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" role="region" aria-label="Capsule Dropzone — drag a demo file or any file into the glass chamber" tabindex="0"></canvas>
+<input id="fileInput" type="file" accept="image/*,video/*,.glb,.gltf,.mp3,.wav,.pdf,.zip,.json,*/*">
+<div class="drop-veil" id="dropVeil"></div>
+
+<!-- On-stage Tactile Draggable Demo Files (Grab & drag straight onto the empty glass chamber!) -->
+<aside class="demo-shelf" id="demoShelf" aria-label="Draggable demo files">
+  <div class="shelf-label">Drag onto glass ➔</div>
+  <div class="file-slot">
+    <div class="drag-file" data-demo="0" id="demoCard0" role="button" tabindex="0" aria-label="Drag duck-sticker.png onto dropzone">
+      <span class="df-badge">PNG</span>
+      <div class="df-icon"><img src="./sample-duck.png" alt="duck-sticker.png" draggable="false"></div>
+      <span class="df-name">duck-sticker.png</span>
+    </div>
+  </div>
+  <div class="file-slot">
+    <div class="drag-file" data-demo="1" id="demoCard1" role="button" tabindex="0" aria-label="Drag capsule-club.glb onto dropzone">
+      <span class="df-badge b5">5★ GLB</span>
+      <div class="df-icon holo-bg">✨</div>
+      <span class="df-name">capsule-club.glb</span>
+    </div>
+  </div>
+</aside>
+
+<div id="dragGhost"></div>
+
+<div class="hud" id="hud">
+  <div class="pill" id="statusPill" role="status" aria-live="polite">
+    <span class="pill-dot" id="pillDot"></span>
+    <span id="statusText">DRAG A DEMO FILE (OR YOUR OWN) INTO THE GLASS ★</span>
+    <span class="pill-badge" id="pillBadge"></span>
+  </div>
+  <div class="controls">
+    <button class="btn mint" id="browseBtn">📁 Browse Your File</button>
+    <button class="btn pink" id="againBtn" style="display:none">↻ Drop Another</button>
+    <button class="btn sound-on" id="soundBtn" aria-pressed="true">🔊 Sound</button>
+  </div>
+  <div class="hint" id="hintText">Drag a file over the glass to open the lid · Drop to transmute it into a gacha capsule!</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {
+  INK_COL, holoTime, TIERS, toonMat, InkPipeline, FxStage,
+  makeHoverShadow, makeSplitCapsule, styleSplitCapsule, starShape,
+  getStickersByTier, loadHoloSticker, watchCanvasActive, emitComponentEvent,
+} from '../../engine/cc-engine.js';
+import { DropSound } from './sound.js';
+
+/* ---------------- Device Detection (Safari / iPadOS Safe!) ---------------- */
+const isTouchDevice = (
+  /iPad|iPhone|iPod|Android/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 1200)
+);
+const prefersReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+DropSound.prefetch();
+
+/* ---------------- DOM Refs ---------------- */
+const canvas      = document.getElementById('stage');
+const fileInput   = document.getElementById('fileInput');
+const dropVeil    = document.getElementById('dropVeil');
+const demoShelf   = document.getElementById('demoShelf');
+const dragGhost   = document.getElementById('dragGhost');
+const statusPill  = document.getElementById('statusPill');
+const pillDot     = document.getElementById('pillDot');
+const statusText  = document.getElementById('statusText');
+const pillBadge   = document.getElementById('pillBadge');
+const browseBtn   = document.getElementById('browseBtn');
+const againBtn    = document.getElementById('againBtn');
+const soundBtn    = document.getElementById('soundBtn');
+const hintText    = document.getElementById('hintText');
+const demoCards   = [...document.querySelectorAll('.drag-file[data-demo]')];
+
+/* ---------------- Renderer, Scenes & 2-Weight Exact-Distance Ink Engine ---------------- */
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = false;
+
+const bgScene      = new THREE.Scene();
+const mainScene    = new THREE.Scene();
+const overlayScene = new THREE.Scene();
+const spriteScene  = new THREE.Scene();
+const fxScene      = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 0.1, 100);
+
+const ink = new InkPipeline(
+  renderer,
+  isTouchDevice
+    ? { ss: 1.25, maxDimPx: 1120, outerOut: 1.80, outerIn: 0.42, silSigma: 1.50, partSigma: 1.20, sharpInner: true, innerW: 1.18, creaseCos: 0.66, depthThresh: 0.115, creaseStep: 1.0 }
+    : { ss: 1.50, maxDimPx: 1680, outerOut: 1.90, outerIn: 0.44, silSigma: 1.65, partSigma: 1.35, sharpInner: true, innerW: 1.24, creaseCos: 0.66, depthThresh: 0.105, creaseStep: 1.0 }
+);
+// Enable true WebGL2 hardware depth writes from InkPipeline so overlayScene glass sits cleanly UNDER pink torus rims & crown caps!
+ink.resolveMat.depthTest = true;
+ink.resolveMat.depthFunc = THREE.AlwaysDepth;
+ink.resolveMat.depthWrite = true;
+const fx = new FxStage(bgScene, fxScene);
+
+/* ---------------- Gesture-Gated Foley Unlock ---------------- */
+function unlockAudio(){ DropSound.unlock(); }
+addEventListener('touchstart', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('touchend', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('pointerdown', unlockAudio, { capture: true, once: true, passive: true });
+addEventListener('keydown', unlockAudio, { capture: true, once: true, passive: true });
+
+/* ---------------- Crystal-Clear 2-Pass Acrylic Chamber & Dome Shaders (sRGB-Matched!) ---------------- */
+const glassBackMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { uTint: { value: new THREE.Color('#bde4ff') } },
+  vertexShader: /* glsl */`
+    out vec3 vN; out vec3 vV;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal);
+      vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform vec3 uTint;
+    in vec3 vN; in vec3 vV; out vec4 fragColor;
+    vec3 linearToSRGB(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+    void main(){
+      float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+      fragColor = vec4(linearToSRGB(mix(uTint, vec3(0.94, 0.98, 1.0), f * 0.25)), clamp(0.10 + f * 0.14, 0.0, 0.28));
+    }
+  `,
+  transparent: true, depthWrite: false, side: THREE.BackSide,
+});
+
+const glassFrontMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: {
+    uInk:   { value: INK_COL },
+    uTint:  { value: new THREE.Color('#ccebff') },
+    uRimPx: { value: 2.35 * Math.min(devicePixelRatio, 2) },
+  },
+  vertexShader: /* glsl */`
+    out vec3 vN; out vec3 vV;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal);
+      vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform vec3 uInk, uTint;
+    uniform float uRimPx;
+    in vec3 vN; in vec3 vV; out vec4 fragColor;
+    vec3 linearToSRGB(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+    void main(){
+      vec3 n = normalize(vN);
+      vec3 v = normalize(vV);
+      float ndv = abs(dot(n, v));
+      float f = clamp(1.0 - ndv, 0.0, 1.0);
+      float rimW = max(fwidth(ndv) * uRimPx, 0.024);
+      float rim = 1.0 - smoothstep(rimW * 0.42, rimW * 1.38, ndv);
+      vec3 h1 = normalize(vec3(0.38, 0.72, 0.85));
+      vec3 h2 = normalize(vec3(-0.48, -0.35, 0.78));
+      float spec1 = smoothstep(0.84, 0.89, max(dot(n, h1), 0.0)) * 0.86;
+      float spec2 = smoothstep(0.92, 0.96, max(dot(n, h2), 0.0)) * 0.34;
+      vec3 fill = mix(uTint, vec3(1.0), clamp(spec1 + spec2 + f * 0.18, 0.0, 1.0));
+      float fillA = clamp(0.095 + f * 0.22 + spec1 * 0.52 + spec2 * 0.20, 0.0, 0.84);
+      vec3 col = mix(fill, uInk, rim);
+      float a = max(fillA, rim);
+      fragColor = vec4(linearToSRGB(col), a);
+    }
+  `,
+  transparent: true, depthWrite: false, side: THREE.FrontSide,
+});
+
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  const dpr = Math.min(devicePixelRatio, isTouchDevice ? 1.5 : 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // Offset lookAt left & gently lower lookAt.y so the 3D chamber floats with generous breathing room above the bottom HUD!
+  const wide = w > 680;
+  const zDist = Math.max(16.0, (aspect < 0.72 ? 19.2 : 16.8) / Math.max(0.55, Math.min(1.18, aspect)));
+  const camX = wide ? -0.45 : (w <= 440 ? -1.05 : -0.88);
+  camera.position.set(camX, zDist * 0.30, zDist);
+  camera.lookAt(camX, wide ? -0.18 : -0.22, 0);
+  camera.updateProjectionMatrix();
+  glassFrontMat.uniforms.uRimPx.value = (aspect < 0.72 ? 2.05 : 2.35) * dpr * 1.18;
+  ink.resize(w, h);
+}
+addEventListener('resize', resize); resize();
+
+/* ---------------- Silky 180-Frame Desktop / 90-Frame Mobile Turntable Loader ---------------- */
+const TT_VERT = /* glsl */`out vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const TT_FRAG = /* glsl */`
+  precision highp float;
+  uniform sampler2D uTex; uniform vec4 uCell; uniform vec2 uHalfPx;
+  in vec2 vUv; out vec4 fragColor;
+  vec3 linearToSRGB(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+  void main(){
+    vec4 s = texture(uTex, uCell.xy + mix(uHalfPx, uCell.zw - uHalfPx, vUv));
+    if (s.a < 0.012) discard;
+    fragColor = vec4(linearToSRGB(s.rgb), s.a);
+  }
+`;
+
+const gpuUploadQueue = [];
+function enqueueGpuUpload(tex){ return new Promise(resolve => gpuUploadQueue.push({ tex, resolve })); }
+function drainOneGpuUpload(){
+  if (!gpuUploadQueue.length) return;
+  const item = gpuUploadQueue.shift();
+  renderer.initTexture(item.tex);
+  item.resolve();
+}
+
+const toyCache   = new Map();
+
+async function loadToy(slug, size = 2.12, tier = null){
+  if (toyCache.has(slug)) return toyCache.get(slug);
+  const rec = await loadHoloSticker(slug, { basePath: '../../stickers', size, tier, renderer });
+  rec.mesh.visible = false;
+  rec.mesh.renderOrder = 4;
+  spriteScene.add(rec.mesh);
+  toyCache.set(slug, rec);
+  return rec;
+}
+
+const MASCOT_BY_TIER = {
+  1: { slug: 'matcha-boba', name: 'Leftover Matcha Boba', size: 2.12 },
+  2: { slug: 'duck',        name: 'Rubber Duck',          size: 2.10 },
+  3: { slug: 'sir-quacks',  name: 'Sir Quacks',           size: 2.12 },
+  4: { slug: 'offduty',     name: 'Bogwart, Off Duty',    size: 2.12 },
+  5: { slug: 'bogwart',     name: 'Ser Bogwart',          size: 2.18 },
+};
+
+// Mascot sprites load lazily on fallback drops (saves 72 MB startup VRAM — image/video/GLB drops don't need them!)
+const initialPrefetch = Promise.resolve();
+
+/* ---------------- Universal Bring-Your-Own-Media Prize Adapter (Image Standee / Video Badge / 3D GLB!) ---------------- */
+function buildDieCutStandeeTexture(img, { isHolo = false } = {}){
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+
+  const iw = img.naturalWidth || img.width || 256;
+  const ih = img.naturalHeight || img.height || 256;
+  const maxBox = 352;
+  const scale = Math.min(maxBox / iw, maxBox / ih);
+  const dw = Math.round(iw * scale), dh = Math.round(ih * scale);
+  const dx = Math.round((S - dw) * 0.5), dy = Math.round((S - dh) * 0.5);
+
+  const probe = document.createElement('canvas');
+  probe.width = 64; probe.height = 64;
+  const pctx = probe.getContext('2d');
+  pctx.drawImage(img, 0, 0, 64, 64);
+  const pd = pctx.getImageData(0, 0, 64, 64).data;
+  let transparentPx = 0;
+  for (let i = 3; i < pd.length; i += 4) if (pd[i] < 220) transparentPx++;
+  const hasAlpha = transparentPx > 120;
+
+  if (hasAlpha){
+    const sil = document.createElement('canvas');
+    sil.width = S; sil.height = S;
+    const sctx = sil.getContext('2d');
+    sctx.drawImage(img, dx, dy, dw, dh);
+    sctx.globalCompositeOperation = 'source-in';
+    sctx.fillStyle = '#3d2470';
+    sctx.fillRect(0, 0, S, S);
+
+    const halo = document.createElement('canvas');
+    halo.width = S; halo.height = S;
+    const hctx = halo.getContext('2d');
+    hctx.drawImage(img, dx, dy, dw, dh);
+    hctx.globalCompositeOperation = 'source-in';
+    hctx.fillStyle = '#fff8ee';
+    hctx.fillRect(0, 0, S, S);
+
+    const R_OUT = 25, R_IN = 16;
+    for (let a = 0; a < 24; a++){
+      const th = (a / 24) * Math.PI * 2;
+      ctx.drawImage(sil, Math.cos(th) * R_OUT, Math.sin(th) * R_OUT);
+    }
+    for (let a = 0; a < 20; a++){
+      const th = (a / 20) * Math.PI * 2;
+      ctx.drawImage(halo, Math.cos(th) * R_IN, Math.sin(th) * R_IN);
+    }
+    ctx.drawImage(img, dx, dy, dw, dh);
+  } else {
+    const pad = 26, rad = 46;
+    const rx = dx - pad, ry = dy - pad, rw = dw + pad * 2, rh = dh + pad * 2;
+    const rrPath = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.closePath(); };
+    ctx.fillStyle = '#3d2470'; rrPath(rx - 9, ry - 9, rw + 18, rh + 18, rad + 8); ctx.fill();
+    ctx.fillStyle = isHolo ? '#fff6d8' : '#fff8ee'; rrPath(rx, ry, rw, rh, rad); ctx.fill();
+    ctx.save(); rrPath(dx, dy, dw, dh, 28); ctx.clip(); ctx.drawImage(img, dx, dy, dw, dh); ctx.restore();
+    ctx.strokeStyle = '#3d2470'; ctx.lineWidth = 6; rrPath(dx, dy, dw, dh, 28); ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  const grad = ctx.createLinearGradient(0, 0, S, S);
+  grad.addColorStop(0.18, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.30, 'rgba(255,255,255,0.34)');
+  grad.addColorStop(0.38, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, S, S);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+const STANDEE_FRAG = /* glsl */`
+  precision highp float;
+  uniform sampler2D uTex;
+  uniform float uHolo, uTime, uRoundClip;
+  in vec2 vUv;
+  out vec4 fragColor;
+  vec3 linearToSRGB(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+  vec3 rainbow(float t){
+    vec3 a = vec3(0.75, 0.85, 1.0);
+    vec3 b = vec3(0.25, 0.20, 0.22);
+    return a + b * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+  }
+  void main(){
+    if (uRoundClip > 0.5){
+      vec2 p = vUv * 2.0 - 1.0;
+      vec2 q = abs(p) - vec2(0.70, 0.56);
+      float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.20;
+      float fw = max(fwidth(d), 0.01);
+      float outA = 1.0 - smoothstep(-fw, fw, d - 0.09);
+      if (outA < 0.01) discard;
+      float frameA = 1.0 - smoothstep(-fw, fw, d - 0.045);
+      float innerA = 1.0 - smoothstep(-fw, fw, d + 0.015);
+      vec2 vidUv = clamp((vUv - vec2(0.11, 0.17)) / vec2(0.78, 0.66), 0.0, 1.0);
+      vec3 vid = texture(uTex, vidUv).rgb;
+      float sheen = smoothstep(0.08, 0.0, abs((vUv.x + vUv.y * 0.7) - (0.85 + sin(uTime * 1.4) * 0.25))) * 0.22;
+      vec3 col = mix(vec3(0.239, 0.141, 0.439), vec3(1.0, 0.973, 0.933), frameA);
+      col = mix(col, linearToSRGB(vid) + sheen, innerA);
+      fragColor = vec4(col, outA);
+      return;
+    }
+    vec4 s = texture(uTex, vUv);
+    if (s.a < 0.02) discard;
+    vec3 col = linearToSRGB(s.rgb);
+    float band = smoothstep(0.16, 0.0, abs((vUv.x * 0.9 + vUv.y * 0.6) - fract(uTime * 0.35 + 0.2) * 1.8));
+    if (uHolo > 0.5){
+      col = mix(col, rainbow(vUv.x * 1.2 + vUv.y * 0.8 + uTime * 0.6), band * 0.32);
+    } else {
+      col += band * 0.14;
+    }
+    fragColor = vec4(col, s.a);
+  }
+`;
+
+const standeeMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  uniforms: { uTex: { value: null }, uHolo: { value: 0.0 }, uTime: holoTime, uRoundClip: { value: 0.0 } },
+  vertexShader: TT_VERT, fragmentShader: STANDEE_FRAG,
+  transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+});
+const standeeMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.10, 2.10), standeeMat);
+standeeMesh.visible = false;
+standeeMesh.renderOrder = 4;
+spriteScene.add(standeeMesh);
+
+const customGlbGroup = new THREE.Group();
+customGlbGroup.visible = false;
+
+/* ---------------- Clean Geometry Helpers ---------------- */
+let pidCounter = 10;
+const nextPid = () => pidCounter++;
+
+function crispBox(w, h, d, r, color, {
+  strokeScale = 0.96, shade = '#e8dff5', deepShade = '#cbbce4',
+  directShade = true, holo = false, flatFill = false, partId = nextPid(), bevelScale = 0.18
+} = {}){
+  const sh = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  const rr = Math.min(r, w * 0.495, h * 0.495);
+  sh.moveTo(x + rr, y); sh.lineTo(x + w - rr, y); sh.quadraticCurveTo(x + w, y, x + w, y + rr);
+  sh.lineTo(x + w, y + h - rr); sh.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  sh.lineTo(x + rr, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - rr);
+  sh.lineTo(x, y + rr); sh.quadraticCurveTo(x, y, x + rr, y);
+  const bev = bevelScale > 0 ? Math.min(rr * bevelScale, d * 0.24) : 0;
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.001, d - bev * 2),
+    bevelEnabled: bev > 0.002, bevelThickness: bev, bevelSize: bev * 0.78,
+    bevelSegments: isTouchDevice ? 4 : 6, curveSegments: isTouchDevice ? 16 : 24,
+  });
+  g.translate(0, 0, -(d - bev * 2) / 2);
+  return new THREE.Mesh(g, toonMat({ color, shade, deepShade, directShade, holo, flatFill, partId, strokeScale }));
+}
+
+function flatSlab(w, h, d, r, color, opts = {}){
+  const sh = new THREE.Shape(), x = -w / 2, z = -d / 2;
+  const rr = Math.min(r, w * 0.495, d * 0.495);
+  sh.moveTo(x + rr, z); sh.lineTo(x + w - rr, z); sh.quadraticCurveTo(x + w, z, x + w, z + rr);
+  sh.lineTo(x + w, z + d - rr); sh.quadraticCurveTo(x + w, z + d, x + w - rr, z + d);
+  sh.lineTo(x + rr, z + d); sh.quadraticCurveTo(x, z + d, x, z + d - rr);
+  sh.lineTo(x, z + rr); sh.quadraticCurveTo(x, z, x + rr, z);
+  const bev = (opts.bevelScale ?? 0.14) > 0 ? Math.min(rr * (opts.bevelScale ?? 0.14), h * 0.22) : 0;
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.001, h - bev * 2),
+    bevelEnabled: bev > 0.002, bevelThickness: bev, bevelSize: bev * 0.80,
+    bevelSegments: isTouchDevice ? 4 : 6, curveSegments: isTouchDevice ? 18 : 26,
+  });
+  g.translate(0, 0, -(h - bev * 2) / 2);
+  g.rotateX(-Math.PI / 2);
+  return new THREE.Mesh(g, toonMat({
+    color,
+    shade: opts.shade ?? '#f0be43',
+    deepShade: opts.deepShade ?? '#d49a22',
+    directShade: opts.directShade ?? true,
+    holo: opts.holo ?? false,
+    flatFill: opts.flatFill ?? false,
+    partId: opts.partId ?? nextPid(),
+    strokeScale: opts.strokeScale ?? 0.96,
+  }));
+}
+
+/* ---------------- Root Assemblies & Hover Shadow ---------------- */
+const root = new THREE.Group();
+mainScene.add(root);
+root.add(customGlbGroup);
+
+const overlayRoot = new THREE.Group();
+overlayScene.add(overlayRoot);
+
+const hoverShadow = makeHoverShadow(5.4, 3.0, -1.86);
+bgScene.add(hoverShadow);
+
+/* ---------------- 1. CHUNKY PASTEL GACHA PEDESTAL CONSOLE ---------------- */
+const Y_DECK = -0.76;
+
+const machineGroup = new THREE.Group();
+root.add(machineGroup);
+
+const basePlinth = flatSlab(3.52, 0.34, 2.86, 0.42, '#ffe27a', {
+  shade: '#f0be43', deepShade: '#d49a22', bevelScale: 0.14, strokeScale: 0.98
+});
+basePlinth.position.set(0, -1.45, 0);
+machineGroup.add(basePlinth);
+
+const footGeo = new THREE.CylinderGeometry(0.24, 0.25, 0.36, 36);
+const footMatBase = toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, strokeScale: 0.92 });
+[[-1.56, -1.24], [+1.56, -1.24], [-1.56, +1.24], [+1.56, +1.24]].forEach(([fx, fz]) => {
+  const f = new THREE.Mesh(footGeo, footMatBase.clone());
+  f.material.uniforms.partId.value = nextPid();
+  f.position.set(fx, -1.45, fz);
+  machineGroup.add(f);
+});
+
+const consoleBody = flatSlab(3.18, 0.56, 2.54, 0.36, '#fff8ee', {
+  shade: '#e8dff5', deepShade: '#cbbce4', bevelScale: 0.12, strokeScale: 0.96
+});
+consoleBody.position.set(0, -1.04, 0);
+machineGroup.add(consoleBody);
+
+const latchGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.24, 32);
+[-1, +1].forEach(s => {
+  const latch = new THREE.Mesh(latchGeo, footMatBase.clone());
+  latch.material.uniforms.partId.value = nextPid();
+  latch.rotation.z = Math.PI / 2;
+  latch.position.set(s * 1.66, -1.04, 0);
+  machineGroup.add(latch);
+});
+
+// Front Physical Progress Bar & 5 Rarity Status LEDs
+const METER_W = 2.08;
+const meterTrack = crispBox(METER_W, 0.20, 0.10, 0.09, '#dcd2f8', {
+  flatFill: true, bevelScale: 0.0, strokeScale: 0.84
+});
+meterTrack.position.set(0, -1.14, +1.34);
+machineGroup.add(meterTrack);
+
+const meterFillMat = toonMat({
+  color: '#5ce09e', flatFill: true, holo: false, partId: nextPid(), strokeScale: 0.72
+});
+const meterFillGeo = new THREE.BoxGeometry(METER_W - 0.12, 0.12, 0.055);
+meterFillGeo.translate((METER_W - 0.12) * 0.5, 0, 0);
+const meterFill = new THREE.Mesh(meterFillGeo, meterFillMat);
+meterFill.position.set(-(METER_W - 0.12) * 0.5, -1.14, +1.39);
+meterFill.scale.x = 0.001;
+meterFill.visible = false;
+machineGroup.add(meterFill);
+
+const PIP_COLS = ['#68c3ff', '#5ce09e', '#b983ff', '#ff647c', '#ffe27a'];
+const statusPips = PIP_COLS.map((col, i) => {
+  const m = toonMat({ color: '#e6ddf4', flatFill: true, holo: false, partId: nextPid(), strokeScale: 0.76 });
+  const pip = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.08, 24), m);
+  pip.rotation.x = Math.PI / 2;
+  pip.position.set(-0.76 + i * 0.38, -0.92, +1.34);
+  machineGroup.add(pip);
+  return { mesh: pip, mat: m, onCol: col };
+});
+
+/* ---------------- 2. CRYSTAL-CLEAR EMPTY ACRYLIC CHAMBER + HINGED STAR DOME ---------------- */
+const CH_R  = 1.04;
+const CH_Y0 = Y_DECK + 0.02;  // -0.74
+const CH_Y1 = +0.86;          // height = 1.60!
+const CH_CY = (CH_Y0 + CH_Y1) * 0.5;
+
+const bottomCollar = new THREE.Mesh(
+  new THREE.TorusGeometry(CH_R + 0.03, 0.095, 20, 56),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.94 })
+);
+bottomCollar.rotation.x = Math.PI / 2;
+bottomCollar.position.set(0, CH_Y0 + 0.02, 0);
+machineGroup.add(bottomCollar);
+
+const cradleWell = new THREE.Mesh(
+  new THREE.CylinderGeometry(CH_R - 0.05, CH_R - 0.05, 0.04, 48),
+  toonMat({ color: '#e9dbc6', flatFill: true, partId: nextPid(), strokeScale: 0.80 })
+);
+cradleWell.position.set(0, CH_Y0 + 0.01, 0);
+machineGroup.add(cradleWell);
+
+const topCollar = new THREE.Mesh(
+  new THREE.TorusGeometry(CH_R + 0.03, 0.084, 20, 56),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.94 })
+);
+topCollar.rotation.x = Math.PI / 2;
+topCollar.position.set(0, CH_Y1, 0);
+machineGroup.add(topCollar);
+
+const hingeKnuckle = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.115, 0.115, 0.58, 28),
+  toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.88 })
+);
+hingeKnuckle.rotation.z = Math.PI / 2;
+hingeKnuckle.position.set(0, CH_Y1 + 0.06, -(CH_R + 0.06));
+machineGroup.add(hingeKnuckle);
+
+{
+  // Glass cylinder seated squarely INSIDE bottomCollar (-0.72) and topCollar (+0.86) -> zero glass protruding above or over the pink rims!
+  const cylH = CH_Y1 - (CH_Y0 + 0.02);
+  const cylY = (CH_Y1 + (CH_Y0 + 0.02)) * 0.5;
+  const cylGeo = new THREE.CylinderGeometry(CH_R - 0.01, CH_R - 0.01, cylH, 56, 1, true);
+  const cylBack = new THREE.Mesh(cylGeo, glassBackMat);
+  cylBack.position.set(0, cylY, 0); cylBack.renderOrder = 1;
+  const cylFront = new THREE.Mesh(cylGeo, glassFrontMat);
+  cylFront.position.set(0, cylY, 0); cylFront.renderOrder = 2;
+  overlayRoot.add(cylBack, cylFront);
+}
+
+// Hinged Star Dome Lid (starts CLOSED at 0°! Swings wide open when hovering a dragged file!)
+const lidPivot = new THREE.Group();
+lidPivot.position.set(0, CH_Y1 + 0.06, -(CH_R + 0.05));
+machineGroup.add(lidPivot);
+
+const lidOverlayPivot = new THREE.Group();
+lidOverlayPivot.position.copy(lidPivot.position);
+overlayRoot.add(lidOverlayPivot);
+
+const lidRim = new THREE.Mesh(
+  new THREE.TorusGeometry(CH_R + 0.02, 0.072, 18, 52),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.90 })
+);
+lidRim.rotation.x = Math.PI / 2;
+lidRim.position.set(0, 0.05, +(CH_R + 0.05));
+lidPivot.add(lidRim);
+
+const lidCapBtn = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.18, 0.24, 0.12, 32),
+  toonMat({ color: '#ff9bc8', shade: '#e874ad', deepShade: '#c7548f', directShade: true, partId: nextPid(), strokeScale: 0.86 })
+);
+lidCapBtn.position.set(0, 0.89, +(CH_R + 0.05));
+lidPivot.add(lidCapBtn);
+
+const starGeo = new THREE.ExtrudeGeometry(starShape(0.25, 0.12, 0.18), { depth: 0.12, bevelEnabled: false, curveSegments: 12 });
+starGeo.center();
+const lidStar = new THREE.Mesh(
+  starGeo,
+  toonMat({ color: '#ffe27a', shade: '#f0be43', deepShade: '#d49a22', directShade: true, partId: nextPid(), strokeScale: 0.88 })
+);
+lidStar.position.set(0, 1.09, +(CH_R + 0.05));
+lidPivot.add(lidStar);
+
+{
+  // Smooth hemispherical crystal glass lid seated cleanly INSIDE lidRim (y=+0.05) and UNDER lidCapBtn (y=+0.89)!
+  const domeGeo = new THREE.SphereGeometry(CH_R - 0.01, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.44);
+  const dBack = new THREE.Mesh(domeGeo, glassBackMat);
+  dBack.position.set(0, -0.14, +(CH_R + 0.05)); dBack.renderOrder = 1;
+  const dFront = new THREE.Mesh(domeGeo, glassFrontMat);
+  dFront.position.set(0, -0.14, +(CH_R + 0.05)); dFront.renderOrder = 2;
+  lidOverlayPivot.add(dBack, dFront);
+}
+
+/* ---------------- 3. 3D CONFINED CARTOON SMOKE CLOUD CLUSTER (Fills the Glass Cylinder!) ---------------- */
+// 22 plump cel-shaded 3D cloud puffs sharing ONE unified partId so InkPipeline draws a cohesive cartoon smoke cloud strictly INSIDE the glass!
+const smokeGroup = new THREE.Group();
+smokeGroup.visible = false;
+root.add(smokeGroup);
+
+const SMOKE_PID = nextPid();
+const smokeMat = toonMat({
+  color: '#ffffff', shade: '#ede6ff', deepShade: '#d6c9f7',
+  directShade: true, partId: SMOKE_PID, strokeScale: 0.92
+});
+const smokeSphereGeo = new THREE.SphereGeometry(1, 20, 14);
+const smokePuffs = [];
+{
+  // Layered rings filling radius <= 0.86 and Y from CH_Y0+0.20 up to CH_Y1-0.14 with zero escape outside the glass!
+  const specs = [
+    // Bottom ring (7 puffs)
+    ...Array.from({ length: 7 }, (_, i) => {
+      const a = (i / 7) * Math.PI * 2;
+      return { bx: Math.cos(a) * 0.44, by: CH_Y0 + 0.34, bz: Math.sin(a) * 0.44, r: 0.46, delay: 0.00 + (i % 3) * 0.025, lift: 0.22, ph: i * 1.1 };
+    }),
+    // Middle lush ring (8 puffs)
+    ...Array.from({ length: 8 }, (_, i) => {
+      const a = (i / 8) * Math.PI * 2 + 0.35;
+      return { bx: Math.cos(a) * 0.48, by: CH_CY + 0.02, bz: Math.sin(a) * 0.48, r: 0.47, delay: 0.03 + (i % 4) * 0.02, lift: 0.26, ph: i * 0.9 + 2 };
+    }),
+    // Upper crown ring (5 puffs)
+    ...Array.from({ length: 5 }, (_, i) => {
+      const a = (i / 5) * Math.PI * 2 + 0.2;
+      return { bx: Math.cos(a) * 0.36, by: CH_Y1 - 0.36, bz: Math.sin(a) * 0.36, r: 0.42, delay: 0.06 + (i % 3) * 0.02, lift: 0.16, ph: i * 1.3 + 4 };
+    }),
+    // Dense central core puffs (2 puffs)
+    { bx: 0, by: CH_CY - 0.18, bz: 0, r: 0.56, delay: 0.00, lift: 0.20, ph: 0.5 },
+    { bx: 0, by: CH_CY + 0.24, bz: 0, r: 0.52, delay: 0.04, lift: 0.18, ph: 3.1 },
+  ];
+  for (const s of specs){
+    const m = new THREE.Mesh(smokeSphereGeo, smokeMat);
+    m.position.set(s.bx, s.by, s.bz);
+    m.scale.setScalar(0.001);
+    smokeGroup.add(m);
+    smokePuffs.push({ mesh: m, ...s });
+  }
+}
+
+/* ---------------- 4. SPLIT GACHA CAPSULE (HIDDEN AT START! Appears Out of the Smoke!) + DIVING 3D FILE CARD ---------------- */
+const CAP_R = 0.66;
+const CAP_REST_Y = CH_Y0 + CAP_R + 0.04;
+
+const cap = makeSplitCapsule(CAP_R, 0.96);
+styleSplitCapsule(cap, 3, { splitPids: true });
+cap.g.position.set(0, CAP_REST_Y, 0);
+cap.g.visible = false; // Glass starts 100% EMPTY per s172!
+root.add(cap.g);
+
+const fileCard = new THREE.Group();
+const cardBody = crispBox(0.84, 1.04, 0.12, 0.12, '#fff8ee', {
+  shade: '#e2d8f4', deepShade: '#c2b4e0', bevelScale: 0.12, strokeScale: 0.90
+});
+const cardStripe1 = crispBox(0.50, 0.09, 0.04, 0.04, '#ff9bc8', { flatFill: true, bevelScale: 0.0, strokeScale: 0.55 });
+cardStripe1.position.set(0, 0.22, 0.07);
+const cardStripe2 = crispBox(0.42, 0.09, 0.04, 0.04, '#a8f0cf', { flatFill: true, bevelScale: 0.0, strokeScale: 0.55 });
+cardStripe2.position.set(-0.04, 0.0, 0.07);
+const cardStripe3 = crispBox(0.50, 0.09, 0.04, 0.04, '#ffe27a', { flatFill: true, bevelScale: 0.0, strokeScale: 0.55 });
+cardStripe3.position.set(0, -0.22, 0.07);
+fileCard.add(cardBody, cardStripe1, cardStripe2, cardStripe3);
+fileCard.visible = false;
+root.add(fileCard);
+
+// Real thumbnail preview plane synced in overlayRoot (ZERO WebGL MRT warnings!)
+const cardThumbPivot = new THREE.Group();
+cardThumbPivot.visible = false;
+overlayRoot.add(cardThumbPivot);
+const cardThumbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: true, depthWrite: false });
+const cardThumbMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), cardThumbMat);
+cardThumbMesh.position.set(0, 0.02, 0.095);
+cardThumbMesh.renderOrder = 3;
+cardThumbPivot.add(cardThumbMesh);
+
+/* ---------------- Draggable Demo File Definitions ---------------- */
+const DEMO_FILES = [
+  { name: 'duck-sticker.png', size: '380 KB',  tier: 2, kind: 'image-url', url: './sample-duck.png' },
+  { name: 'capsule-club.glb', size: '14.6 MB', tier: 5, kind: 'mascot' },
+];
+
+/* ---------------- State Machine (s172 Exact Choreography!) ---------------- */
+// Phases: 'empty' | 'falling' | 'smoke' | 'shaking' | 'revealed'
+let phase = 'empty';
+let phaseT = 0;
+
+let fileHoveringZone = false; // True ONLY while dragging a demo file or OS file over the drop zone!
+let osDragOver = false;
+let lidAngle = 0.0;           // Starts CLOSED at 0°! Opens wide (-1.34 rad) when file hovers over chamber!
+let capOpen = 0.0;
+let lastLedStep = 0;
+let smokeSwapped = false;
+
+let curItem = null;
+let activeRec = null;
+let prizePop = 0, prizePopVel = 0, prizeBounce = 0, prizeAge = 0;
+let spinAngle = 0, spinVel = 0, prizeHovered = false;
+
+let tClock = 0;
+let shake = 0;
+let squash = 0, squashVel = 0;
+let ptrNdcX = 0;
+
+function fmtBytes(b){
+  if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
+  if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
+  return b + ' B';
+}
+function tierForFile(name, bytes = 0){
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (['glb', 'gltf', 'mp4', 'webm', 'mov'].includes(ext) || bytes > 8e6) return 5;
+  if (['mp3', 'wav', 'psd', 'fig', 'zip'].includes(ext) || bytes > 3e6) return 4;
+  if (['png', 'webp', 'svg', 'gif'].includes(ext)) return 3;
+  if (['jpg', 'jpeg', 'pdf', 'json'].includes(ext)) return 2;
+  return 1;
+}
+
+function cleanupCustomMedia(){
+  standeeMesh.visible = false;
+  if (curItem?.standeeTex) curItem.standeeTex.dispose();
+  if (curItem?.videoEl){
+    curItem.videoEl.pause();
+    if (curItem.objectUrl) URL.revokeObjectURL(curItem.objectUrl);
+  }
+  if (curItem?.thumbTex) curItem.thumbTex.dispose();
+  while (customGlbGroup.children.length) customGlbGroup.remove(customGlbGroup.children[0]);
+  customGlbGroup.visible = false;
+  if (activeRec) activeRec.mesh.visible = false;
+  activeRec = null;
+}
+
+function bumpPill(){
+  statusPill.classList.remove('bump');
+  void statusPill.offsetWidth;
+  statusPill.classList.add('bump');
+}
+
+function updateUI(){
+  const showAgain = phase === 'revealed';
+  againBtn.style.display = showAgain ? 'inline-flex' : 'none';
+  dropVeil.classList.toggle('active', osDragOver && phase === 'empty');
+
+  if (phase === 'empty'){
+    const hot = fileHoveringZone || osDragOver;
+    statusPill.classList.toggle('hot', hot);
+    statusPill.classList.remove('holo');
+    statusPill.style.background = '';
+    pillDot.classList.toggle('pulse', hot);
+    pillDot.style.background = hot ? '#ff9bc8' : '#b983ff';
+    pillBadge.textContent = '';
+    statusText.textContent = hot
+      ? 'LID OPEN · DROP FILE INTO THE GLASS CHAMBER! ★'
+      : 'DRAG A DEMO FILE (OR YOUR OWN) INTO THE GLASS ★';
+    hintText.textContent = 'Drag a file over the glass to open the lid · Drop to transmute it into a gacha capsule!';
+  } else if (phase === 'falling'){
+    const T = TIERS[curItem.tier];
+    statusPill.classList.remove('hot');
+    statusPill.classList.toggle('holo', curItem.tier === 5);
+    statusPill.style.background = curItem.tier === 5 ? '' : '#ffffff';
+    pillDot.classList.add('pulse');
+    pillDot.style.background = T.cap === 'holo' ? '#a6e4ff' : T.cap;
+    pillBadge.textContent = '';
+    statusText.textContent = `DROPPING ${curItem.name.toUpperCase()}…`;
+  } else if (phase === 'smoke'){
+    const T = TIERS[curItem.tier];
+    statusPill.classList.remove('hot');
+    statusPill.classList.toggle('holo', curItem.tier === 5);
+    statusPill.style.background = curItem.tier === 5 ? '' : T.tagBg;
+    pillDot.classList.add('pulse');
+    pillDot.style.background = T.cap === 'holo' ? '#a6e4ff' : T.cap;
+    pillBadge.textContent = 'POOF!';
+    statusText.textContent = `CAPSULING · ${curItem.name}`;
+  } else if (phase === 'shaking'){
+    const T = TIERS[curItem.tier];
+    statusPill.classList.remove('hot');
+    statusPill.classList.toggle('holo', curItem.tier === 5);
+    statusPill.style.background = curItem.tier === 5 ? '' : T.tagBg;
+    pillDot.classList.add('pulse');
+    pillDot.style.background = '#ffe27a';
+    pillBadge.textContent = '100%';
+    statusText.textContent = `IT'S SHAKING… ${T.tag}!`;
+  } else if (phase === 'revealed'){
+    const T = TIERS[curItem.tier];
+    statusPill.classList.remove('hot');
+    statusPill.classList.toggle('holo', curItem.tier === 5);
+    statusPill.style.background = curItem.tier === 5 ? '' : T.tagBg;
+    pillDot.classList.remove('pulse');
+    pillDot.style.background = T.cap === 'holo' ? '#a6e4ff' : T.cap;
+    pillBadge.textContent = 'CAPSULED ✓';
+    statusText.textContent = `${T.tag} · ${curItem.name} (${curItem.subtitle})`;
+    hintText.textContent = 'Tap prize to bounce · Drag another file onto the glass anytime or click Drop Another';
+  }
+}
+
+function setFileHovering(next){
+  const v = !!next;
+  if (v === fileHoveringZone) return;
+  fileHoveringZone = v;
+  if (phase === 'empty' || phase === 'revealed'){
+    if (fileHoveringZone) DropSound.lidOpen();
+    else DropSound.lidClose();
+    updateUI();
+  }
+}
+
+function startFileDrop(spec){
+  if (phase === 'falling' || phase === 'smoke' || phase === 'shaking') return;
+  if (phase === 'revealed') resetDropzone({ withAudio: false });
+
+  cleanupCustomMedia();
+  const rollTier = () => 1 + ((Math.random() * 5) | 0);
+  const item = {
+    name: spec.name,
+    size: spec.size || '1.2 MB',
+    tier: rollTier(),
+    kind: spec.kind || 'mascot',
+    subtitle: '',
+    standeeTex: null,
+    thumbTex: null,
+    videoEl: null,
+    objectUrl: null,
+    file: spec.file || null,
+    glbReady: false,
+  };
+  curItem = item;
+  fileHoveringZone = false;
+  osDragOver = false;
+
+  cardStripe1.visible = true; cardStripe2.visible = true; cardStripe3.visible = true;
+  cardThumbMesh.visible = false;
+  cardThumbPivot.visible = false;
+
+  if (item.kind === 'image-url' || item.kind === 'image-file'){
+    item.subtitle = '3D Acrylic Standee';
+    const url = item.kind === 'image-file' ? URL.createObjectURL(spec.file) : spec.url;
+    if (item.kind === 'image-file') item.objectUrl = url;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (curItem !== item) return;
+      item.standeeTex = buildDieCutStandeeTexture(img, { isHolo: item.tier === 5 });
+      const tt = new THREE.Texture(img);
+      tt.colorSpace = THREE.SRGBColorSpace;
+      tt.needsUpdate = true;
+      item.thumbTex = tt;
+      cardThumbMat.map = tt;
+      cardThumbMat.needsUpdate = true;
+      cardThumbMesh.visible = true;
+      cardThumbPivot.visible = fileCard.visible;
+      cardStripe1.visible = false; cardStripe2.visible = false; cardStripe3.visible = false;
+    };
+    img.src = url;
+  } else if (item.kind === 'video-file'){
+    item.subtitle = 'Live Video Badge';
+    const url = URL.createObjectURL(spec.file);
+    item.objectUrl = url;
+    const vid = document.createElement('video');
+    vid.src = url; vid.loop = true; vid.muted = true; vid.playsInline = true;
+    vid.play().catch(() => {});
+    item.videoEl = vid;
+    const vt = new THREE.VideoTexture(vid);
+    vt.colorSpace = THREE.SRGBColorSpace;
+    item.standeeTex = vt;
+  } else if (item.kind === 'glb-file'){
+    item.subtitle = '3D GLB Model';
+    (async () => {
+      try {
+        const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+        const loader = new GLTFLoader();
+        const ab = await spec.file.arrayBuffer();
+        loader.parse(ab, '', gltf => {
+          if (curItem !== item) return;
+          const scene = gltf.scene;
+          const box = new THREE.Box3().setFromObject(scene);
+          const sz = box.getSize(new THREE.Vector3());
+          const ctr = box.getCenter(new THREE.Vector3());
+          const s = 1.45 / Math.max(sz.x, sz.y, sz.z, 0.001);
+          scene.scale.setScalar(s);
+          scene.position.set(-ctr.x * s, -ctr.y * s, -ctr.z * s);
+          const pid = nextPid();
+          scene.traverse(o => {
+            if (o.isMesh){
+              const baseHex = o.material?.color ? ('#' + o.material.color.getHexString()) : '#fff8ee';
+              o.material = toonMat({ color: baseHex, shade: '#d4c8ee', deepShade: '#a493d6', directShade: true, partId: pid, strokeScale: 0.90 });
+            }
+          });
+          customGlbGroup.add(scene);
+          item.glbReady = true;
+        });
+      } catch {}
+    })();
+  } else {
+    const mCfg = MASCOT_BY_TIER[item.tier] || MASCOT_BY_TIER[5];
+    item.subtitle = mCfg.name;
+    loadToy(mCfg.slug, mCfg.size).catch(() => null);
+  }
+
+  // Configure hidden capsule & front progress bar for this file's rarity
+  const T = TIERS[item.tier];
+  styleSplitCapsule(cap, item.tier, { splitPids: false });
+  cap.g.visible = false; // Still hidden until smoke alchemy spawns it!
+  cap.g.position.set(0, CAP_REST_Y, 0);
+  cap.g.rotation.set(0, 0, 0);
+  cap.g.scale.setScalar(1);
+  cap.topPivot.position.set(0, 0, 0); cap.topPivot.rotation.set(0, 0, 0);
+  cap.botPivot.position.set(0, 0, 0); cap.botPivot.rotation.set(0, 0, 0);
+  cap.botMat.uniforms.partId.value = cap.pidTop;
+
+  meterFillMat.uniforms.holo.value = item.tier === 5 ? 1.0 : 0.0;
+  if (item.tier < 5) meterFillMat.uniforms.color.value.set(T.cap);
+  meterFill.visible = true;
+  meterFill.scale.x = 0.001;
+  statusPips.forEach(p => { p.mat.uniforms.color.value.set('#e6ddf4'); });
+
+  // Tint smoke cloud subtly pastel cream/lilac
+  smokeMat.uniforms.color.value.set('#ffffff');
+  smokeMat.uniforms.shade.value.set(item.tier === 5 ? '#f5e4ff' : '#eae2ff');
+
+  phase = 'falling';
+  phaseT = 0;
+  lastLedStep = 0;
+  smokeSwapped = false;
+  lidAngle = Math.min(lidAngle, -1.28); // Ensure lid is wide open as card drops in!
+
+  fileCard.visible = true;
+  fileCard.position.set(0, 2.75, 0.12);
+  fileCard.scale.setScalar(1.0);
+  fileCard.rotation.set(0.16, 0.22, -0.20);
+  cardThumbPivot.visible = cardThumbMesh.visible;
+
+  DropSound.fileSwoosh();
+  bumpPill();
+  updateUI();
+}
+
+function handleRealFile(file){
+  if (!file) return;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const isImg = file.type.startsWith('image/') || ['png','jpg','jpeg','webp','svg','gif'].includes(ext);
+  const isVid = file.type.startsWith('video/') || ['mp4','webm','mov'].includes(ext);
+  const isGlb = ['glb','gltf'].includes(ext);
+  const kind = isImg ? 'image-file' : isVid ? 'video-file' : isGlb ? 'glb-file' : 'mascot';
+  startFileDrop({
+    name: file.name, size: fmtBytes(file.size), bytes: file.size,
+    tier: tierForFile(file.name, file.size), kind, file,
+  });
+}
+
+function finishPop(){
+  const item = curItem;
+  const T = TIERS[item.tier];
+  const isHolo = item.tier === 5;
+  phase = 'revealed';
+  phaseT = 0;
+  DropSound.pop(item.tier);
+  shake = isHolo ? 0.36 : item.tier >= 3 ? 0.20 : 0.13;
+
+  const wp = new THREE.Vector3();
+  cap.g.getWorldPosition(wp);
+  const ox = wp.x, oy = wp.y + 0.38, oz = wp.z + 0.25;
+
+  const colHex = isHolo ? '#ff9bc8' : T.cap;
+  fx.burst(fx.smoke, 8 + item.tier * 2, { origin: [ox, oy, oz - 0.15], speed: 2.4 + item.tier * 0.45, colors: ['#ffffff', '#fff8ee', ...T.fx.slice(0, 2)], up: 1.0, life: 0.72, size: 1.02, ringR: 0.28 });
+  fx.burst(fx.kira, 14 + item.tier * 4, { origin: [ox, oy + 0.20, oz + 0.25], speed: 3.4 + item.tier * 0.6, colors: T.fx, up: 1.6, life: 1.0, size: 0.88, ringR: 0.22 });
+  fx.burst(fx.confetti, 20 + item.tier * 8, { origin: [ox, oy + 0.25, oz + 0.30], speed: 4.0 + item.tier * 0.65, colors: T.fx, up: 2.5, life: 1.35, size: 0.90, ringR: 0.18 });
+  if (item.tier >= 2){
+    fx.spawnWave({ x: ox, y: oy, z: -0.35, color: colHex, holo: isHolo, maxScale: 2.8 + item.tier * 0.42, dur: 540, thick: 0.11 });
+    fx.spawnBurst({ x: ox, y: oy, z: -0.30, color: colHex, holo: isHolo, spikes: 12 + item.tier * 2, maxScale: 2.2 + item.tier * 0.38, dur: 480 });
+  }
+  if (isHolo){
+    fx.triggerFissure({ x: ox, y: oy, color: '#ff9bc8', holo: true, dur: 320, peak: 0.92 });
+    fx.burst(fx.streaks, 24, { origin: [ox, oy, oz - 0.10], speed: 7.4, colors: T.fx, up: 0.35, life: 0.45, size: 1.2, ringR: 0.16 });
+  }
+
+  prizePop = 0.05; prizePopVel = 11.2; prizeBounce = 0.45; prizeAge = 0; spinAngle = 0; spinVel = 0;
+
+  if ((item.kind === 'image-url' || item.kind === 'image-file' || item.kind === 'video-file') && item.standeeTex){
+    standeeMat.uniforms.uTex.value = item.standeeTex;
+    standeeMat.uniforms.uHolo.value = isHolo ? 1.0 : 0.0;
+    standeeMat.uniforms.uRoundClip.value = item.kind === 'video-file' ? 1.0 : 0.0;
+    standeeMesh.visible = true;
+  } else if (item.kind === 'glb-file' && item.glbReady){
+    customGlbGroup.visible = true;
+  } else {
+    const pool = getStickersByTier(item.tier);
+    const pick = pool[(Math.random() * pool.length) | 0] || { id: 'bogwart', name: 'Ser Bogwart' };
+    item.subtitle = `${pick.name} Holo Sticker`;
+    activeRec = toyCache.get(pick.id) || null;
+    if (!activeRec){
+      loadToy(pick.id, 2.14, item.tier).then(r => { if (phase === 'revealed' && curItem === item) activeRec = r; }).catch(() => {});
+    }
+  }
+
+  bumpPill();
+  updateUI();
+  emitComponentEvent('dropzone', 'drop', {
+    name: item.name, size: item.size, tier: item.tier, kind: item.kind, subtitle: item.subtitle, file: item.file || null,
+  });
+}
+
+function bouncePrize(){
+  if (phase !== 'revealed' || !curItem) return;
+  const T = TIERS[curItem.tier];
+  prizeBounce = 1.0;
+  spinVel = Math.max(spinVel, 3.4);
+  DropSound.bounce(curItem.tier);
+  const wp = new THREE.Vector3();
+  cap.g.getWorldPosition(wp);
+  fx.burst(fx.kira, 12, { origin: [wp.x, wp.y + 0.95, wp.z + 0.4], speed: 3.0, colors: T.fx, up: 1.6, life: 0.78, size: 0.80, ringR: 0.18 });
+}
+
+function resetDropzone({ withAudio = true } = {}){
+  cleanupCustomMedia();
+  phase = 'empty';
+  phaseT = 0;
+  curItem = null;
+  fileHoveringZone = false;
+  smokeGroup.visible = false;
+  cap.g.visible = false; // Back to crystal-clear EMPTY glass!
+  fileCard.visible = false;
+  cardThumbPivot.visible = false;
+  meterFill.visible = false;
+  meterFill.scale.x = 0.001;
+  statusPips.forEach(p => { p.mat.uniforms.color.value.set('#e6ddf4'); });
+  if (withAudio) DropSound.reset();
+  bumpPill();
+  updateUI();
+}
+
+/* ---------------- Tactile 1:1 Pointer Drag-and-Drop for On-Stage Demo Files ---------------- */
+const _wp = new THREE.Vector3();
+const _proj = new THREE.Vector3();
+
+function getChamberScreenCenter(){
+  // Project exact center of the 3D crystal glass cylinder to screen coordinates!
+  _proj.set(0, CH_CY, 0).applyMatrix4(root.matrixWorld).project(camera);
+  return [(_proj.x * 0.5 + 0.5) * innerWidth, (0.5 - _proj.y * 0.5) * innerHeight];
+}
+
+function isPointOverChamber(clientX, clientY){
+  const [cx, cy] = getChamberScreenCenter();
+  const r = Math.min(innerWidth, innerHeight) * 0.30;
+  return Math.hypot(clientX - cx, clientY - cy) < r;
+}
+
+let activeDrag = null; // { idx, el, pid, startX, startY, lastX, moved, w, h }
+
+demoCards.forEach(card => {
+  const idx = Number(card.dataset.demo);
+  card.addEventListener('pointerdown', e => {
+    if (phase === 'falling' || phase === 'smoke' || phase === 'shaking') return;
+    e.preventDefault();
+    unlockAudio();
+    const rect = card.getBoundingClientRect();
+    card.setPointerCapture(e.pointerId);
+    activeDrag = {
+      idx, el: card, pid: e.pointerId,
+      startX: e.clientX, startY: e.clientY, lastX: e.clientX,
+      ox: e.clientX - rect.left, oy: e.clientY - rect.top,
+      w: rect.width, h: rect.height, moved: false,
+    };
+    // Clone clean floating drag ghost
+    dragGhost.innerHTML = '';
+    const clone = card.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.classList.remove('is-placeholder');
+    dragGhost.appendChild(clone);
+    dragGhost.style.display = 'block';
+    dragGhost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1.06)`;
+    card.classList.add('is-placeholder');
+    DropSound.lidClose(); // crisp tactile pick-up click
+  });
+
+  card.addEventListener('pointermove', e => {
+    if (!activeDrag || activeDrag.pid !== e.pointerId) return;
+    const dx = e.clientX - activeDrag.startX, dy = e.clientY - activeDrag.startY;
+    if (Math.hypot(dx, dy) > 6) activeDrag.moved = true;
+    const vx = e.clientX - activeDrag.lastX;
+    activeDrag.lastX = e.clientX;
+    const tilt = Math.max(-14, Math.min(14, vx * 0.75));
+    const gx = e.clientX - activeDrag.ox;
+    const gy = e.clientY - activeDrag.oy;
+    dragGhost.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0) scale(1.08) rotate(${tilt.toFixed(1)}deg)`;
+
+    // Check if the dragged demo file is hovering over the glass chamber -> OPEN THE LID!
+    const over = isPointOverChamber(e.clientX, e.clientY);
+    setFileHovering(over);
+  });
+
+  const endDrag = e => {
+    if (!activeDrag || activeDrag.pid !== e.pointerId) return;
+    const d = activeDrag;
+    activeDrag = null;
+    d.el.classList.remove('is-placeholder');
+    dragGhost.style.display = 'none';
+    const over = isPointOverChamber(e.clientX, e.clientY);
+    if (over || !d.moved){
+      // Dropped onto glass chamber (or quick-tapped for accessibility!) -> trigger full fall + smoke + shake + pop!
+      startFileDrop(DEMO_FILES[d.idx]);
+    } else {
+      setFileHovering(false);
+    }
+  };
+  card.addEventListener('pointerup', endDrag);
+  card.addEventListener('pointercancel', endDrag);
+  card.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); unlockAudio(); startFileDrop(DEMO_FILES[idx]); }
+  });
+});
+
+/* ---------------- Canvas Tap, Real OS Drag-and-Drop & Buttons ---------------- */
+canvas.addEventListener('pointermove', e => {
+  ptrNdcX = (e.clientX / innerWidth) * 2 - 1;
+  if (phase === 'revealed'){
+    const over = isPointOverChamber(e.clientX, e.clientY);
+    prizeHovered = over;
+    canvas.style.cursor = over ? 'pointer' : 'default';
+  } else {
+    canvas.style.cursor = isPointOverChamber(e.clientX, e.clientY) ? 'pointer' : 'default';
+  }
+});
+
+canvas.addEventListener('pointerdown', e => {
+  unlockAudio();
+  if (phase === 'revealed' && isPointOverChamber(e.clientX, e.clientY)){
+    bouncePrize();
+  } else if (phase === 'empty' && isPointOverChamber(e.clientX, e.clientY)){
+    fileInput.click();
+  }
+});
+
+addEventListener('dragover', e => {
+  e.preventDefault();
+  if (!osDragOver){
+    osDragOver = true;
+    setFileHovering(true);
+    updateUI();
+  }
+});
+addEventListener('dragleave', e => {
+  if (e.relatedTarget) return;
+  osDragOver = false;
+  setFileHovering(false);
+  updateUI();
+});
+addEventListener('drop', e => {
+  e.preventDefault();
+  osDragOver = false;
+  setFileHovering(false);
+  const f = e.dataTransfer?.files?.[0];
+  if (f){ unlockAudio(); handleRealFile(f); }
+  else updateUI();
+});
+
+browseBtn.addEventListener('click', () => { unlockAudio(); fileInput.click(); });
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files?.[0];
+  if (f) handleRealFile(f);
+  fileInput.value = '';
+});
+againBtn.addEventListener('click', () => { unlockAudio(); resetDropzone({ withAudio: true }); });
+
+soundBtn.addEventListener('click', () => {
+  unlockAudio();
+  const next = !DropSound.enabled;
+  DropSound.setEnabled(next);
+  soundBtn.classList.toggle('sound-on', next);
+  soundBtn.classList.toggle('sound-off', !next);
+  soundBtn.setAttribute('aria-pressed', String(next));
+  soundBtn.textContent = next ? '🔊 Sound' : '🔇 Muted';
+});
+
+addEventListener('keydown', e => {
+  if (e.key === 'm' || e.key === 'M') soundBtn.click();
+  else if (e.key === 'Escape' && phase === 'revealed') resetDropzone({ withAudio: true });
+});
+
+/* ---------------- Main 60fps Animation Loop ---------------- */
+let lastT = performance.now();
+let fpsSmooth = 60;
+
+const isCanvasActive = watchCanvasActive(canvas, () => requestAnimationFrame(frame));
+function frame(now){
+  if (!isCanvasActive()) return;
+  const rawDt = Math.max(0, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  const dt = window.__freeze ? 0 : rawDt;
+  if (rawDt > 0.001) fpsSmooth += (1 / rawDt - fpsSmooth) * 0.08;
+  tClock += dt;
+  holoTime.value += dt;
+
+  drainOneGpuUpload();
+
+  const baseYaw = 0.26;
+  const breathYaw = (window.__freeze || prefersReducedMotion) ? 0 : Math.sin(tClock * 0.72) * 0.10;
+  const ptrYaw = (window.__freeze || prefersReducedMotion) ? 0 : ptrNdcX * 0.065;
+  const yaw = typeof window.__pivotOverride === 'number' ? window.__pivotOverride : (baseYaw + breathYaw + ptrYaw);
+  const bobY = (window.__freeze || prefersReducedMotion) ? 0 : Math.sin(tClock * 1.55) * 0.04;
+
+  shake *= Math.exp(-13 * dt);
+  const shX = (Math.random() - 0.5) * shake * 0.22;
+  const shY = (Math.random() - 0.5) * shake * 0.22;
+
+  root.position.set(shX, bobY + shY, 0);
+  root.rotation.set(0, yaw, 0);
+  overlayRoot.position.copy(root.position);
+  overlayRoot.rotation.copy(root.rotation);
+  hoverShadow.scale.setScalar(0.98 + bobY * 0.25);
+
+  if (!window.__freeze){
+    squashVel += (-squash) * 240 * dt;
+    squashVel *= Math.exp(-13 * dt);
+    squash += squashVel * dt;
+    phaseT += dt;
+  }
+
+  let tgtLid = 0.0; // CLOSED by default when empty!
+  let tgtCapOpen = 0.0;
+
+  if (phase === 'empty'){
+    const hot = fileHoveringZone || osDragOver;
+    tgtLid = hot ? -1.34 : 0.0; // Lid stays CLOSED until a file hovers over the glass!
+    cap.g.visible = false;
+    smokeGroup.visible = false;
+    if (hot && !window.__freeze && Math.random() < dt * 9){
+      fx.burst(fx.kira, 1, { origin: [(Math.random() - 0.5) * 1.2, 1.45 + Math.random() * 0.35, 0.35], speed: 0.7, colors: ['#ff9bc8', '#a8f0cf', '#ffe27a'], up: -1.6, life: 0.62, size: 0.64, ringR: 0 });
+    }
+  } else if (phase === 'falling'){
+    // 0.0 -> 0.44s: Dragged file card falls straight into the empty crystal glass chamber!
+    tgtLid = phaseT < 0.32 ? -1.34 : 0.0;
+    const k = Math.min(1, phaseT / 0.42);
+    const e = k * k; // Gravity acceleration into the glass!
+    fileCard.position.set(0, 2.75 * (1 - e) + (CH_Y0 + 0.52) * e, 0.12 * (1 - e));
+    fileCard.scale.setScalar(1.0 - e * 0.22);
+    fileCard.rotation.set(0.16 * (1 - e), 0.22 + e * 0.75, -0.20 + e * 0.42);
+    cardThumbPivot.visible = cardThumbMesh.visible && fileCard.visible;
+    cardThumbPivot.position.copy(fileCard.position);
+    cardThumbPivot.rotation.copy(fileCard.rotation);
+    cardThumbPivot.scale.copy(fileCard.scale);
+
+    if (k >= 1){
+      // POOF!! Dense 3D cartoon smoke billows up to fill the entire glass cylinder!
+      fileCard.visible = false;
+      cardThumbPivot.visible = false;
+      smokeGroup.visible = true;
+      phase = 'smoke';
+      phaseT = 0;
+      DropSound.smokePoof();
+      shake = 0.16;
+      updateUI();
+    }
+  } else if (phase === 'smoke'){
+    // 0.0 -> 0.96s: Plump 3D cel-shaded cloud fills the glass, transmutes file into the gacha ball, then clears!
+    tgtLid = 0.0; // Lid latched shut containing the billowing magic smoke!
+    const dur = 0.96;
+    const u = Math.min(1, phaseT / dur);
+
+    // Front progress meter & 5 LEDs sweep 0 -> 100% smoothly across the smoke alchemy!
+    meterFill.scale.x = Math.max(0.002, u);
+    const step = Math.min(5, Math.floor(u * 5.05));
+    if (step > lastLedStep){
+      lastLedStep = step;
+      DropSound.chargeTick(step);
+      for (let i = 0; i < step; i++) statusPips[i].mat.uniforms.color.value.set(statusPips[i].onCol);
+    }
+
+    // At peak dense smoke (u >= 0.34), materialize the newly transmuted gacha ball inside the smoke!
+    if (!smokeSwapped && u >= 0.34){
+      smokeSwapped = true;
+      cap.g.visible = true;
+      cap.g.position.set(0, CAP_REST_Y, 0);
+      cap.g.scale.setScalar(1);
+    }
+
+    // Animate all 22 confined 3D cloud puffs: explosive puff-out -> lush full-glass swirl -> clean shrink dissipation!
+    for (const p of smokePuffs){
+      const lt = Math.max(0, (phaseT - p.delay) / (dur - p.delay));
+      let sc = 0;
+      if (lt < 0.24){
+        const a = lt / 0.24;
+        sc = 1 - Math.pow(1 - a, 3); // Fast cartoon POOF inflation!
+      } else if (lt < 0.56){
+        sc = 1.0 + Math.sin((lt - 0.24) * Math.PI * 3.1 + p.ph) * 0.08;
+      } else {
+        const b = Math.min(1, (lt - 0.56) / 0.44);
+        sc = Math.pow(1 - b, 1.65); // Smooth shrinking wisps!
+      }
+      const sVal = Math.max(0.001, sc * p.r);
+      p.mesh.scale.setScalar(sVal);
+      const swirl = u * 1.4;
+      const sx = p.bx * Math.cos(swirl * 0.35) - p.bz * Math.sin(swirl * 0.35);
+      const sz = p.bx * Math.sin(swirl * 0.35) + p.bz * Math.cos(swirl * 0.35);
+      p.mesh.position.set(sx, Math.min(CH_Y1 - 0.16, p.by + u * p.lift), sz);
+    }
+
+    if (u >= 1){
+      smokeGroup.visible = false;
+      phase = 'shaking';
+      phaseT = 0;
+      DropSound.rattle();
+      updateUI();
+    }
+  } else if (phase === 'shaking'){
+    // 0.0 -> 0.72s: Newly revealed gacha ball shakes, hops & compresses with building tension inside the clear glass!
+    tgtLid = 0.0;
+    const dur = 0.72;
+    const u = Math.min(1, phaseT / dur);
+    const freq = 24 + u * 26;
+    const wob = Math.sin(phaseT * freq) * (0.14 + u * 0.18);
+    const hop = Math.abs(Math.sin(phaseT * (14 + u * 12))) * (0.06 + u * 0.14);
+    const comp = u > 0.74 ? 1 - ((u - 0.74) / 0.26) * 0.18 : 1 + Math.sin(phaseT * 28) * 0.05;
+
+    cap.g.visible = true;
+    cap.g.position.set(Math.sin(phaseT * 42) * 0.06 * (0.4 + u), CAP_REST_Y + hop, 0);
+    cap.g.rotation.set(Math.cos(phaseT * 34) * 0.10 * u, Math.sin(phaseT * 18) * 0.28, wob);
+    cap.g.scale.set(1 + (1 - comp) * 0.75, comp, 1 + (1 - comp) * 0.75);
+
+    if (!window.__freeze && Math.random() < dt * (10 + u * 20)){
+      const T = TIERS[curItem.tier];
+      fx.burst(fx.kira, 1, { origin: [(Math.random() - 0.5) * 1.3, 0.1 + Math.random() * 0.9, 0.72], speed: 1.5, colors: T.fx, up: 0.8, life: 0.48, size: 0.64, ringR: 0 });
+    }
+    if (u >= 1) finishPop();
+  } else if (phase === 'revealed'){
+    tgtLid = -1.36;
+    tgtCapOpen = 1.0;
+    const floatBob = window.__freeze ? 0 : Math.sin(tClock * 2.4) * 0.05;
+    cap.g.visible = true;
+    cap.g.position.x += (0 - cap.g.position.x) * Math.min(1, rawDt * 12);
+    cap.g.position.y += (CH_Y1 + 0.05 + floatBob - cap.g.position.y) * Math.min(1, rawDt * 9);
+    cap.g.position.z = 0;
+    cap.g.rotation.set(0, 0, 0);
+    cap.g.scale.setScalar(0.86);
+
+    if (!window.__freeze){
+      prizePopVel += (1 - prizePop) * 220 * dt;
+      prizePopVel *= Math.exp(-12.0 * dt);
+      prizePop = Math.max(0, Math.min(1.24, prizePop + prizePopVel * dt));
+      prizeAge += dt;
+      prizeBounce *= Math.exp(-10 * dt);
+
+      const ramp = Math.max(0, Math.min(1, (prizeAge - 0.26) / 0.55));
+      const easeRamp = ramp * ramp * (3 - 2 * ramp);
+      const tgtSpin = prizeHovered ? 2.2 : (1.08 * easeRamp);
+      spinVel += (tgtSpin - spinVel) * Math.min(1, dt * 8.5);
+      spinAngle += dt * spinVel;
+    }
+  }
+
+  if (!window.__freeze){
+    lidAngle += (tgtLid - lidAngle) * Math.min(1, dt * 14);
+    capOpen  += (tgtCapOpen - capOpen) * Math.min(1, dt * 14);
+  } else {
+    lidAngle = tgtLid;
+    capOpen  = tgtCapOpen;
+  }
+  lidPivot.rotation.x = lidAngle;
+  lidOverlayPivot.rotation.x = lidAngle;
+
+  const lo = Math.max(0, capOpen);
+  if (phase === 'revealed'){
+    cap.topPivot.position.set(-0.78 * lo, lo * 0.96, -lo * 0.28);
+    cap.topPivot.rotation.set(-lo * 0.42, 0, 0.56 * lo);
+    cap.botMat.uniforms.partId.value = cap.pidBot;
+  } else {
+    cap.topPivot.position.set(0, 0, 0);
+    cap.topPivot.rotation.set(0, 0, 0);
+    cap.botMat.uniforms.partId.value = cap.pidTop;
+  }
+
+  root.updateMatrixWorld(true);
+
+  if (phase === 'revealed' && curItem){
+    cap.botPivot.getWorldPosition(_wp);
+    const s = Math.max(0.01, prizePop) * (1 + prizeBounce * 0.22 + (prizeHovered ? 0.07 : 0));
+    const waveBob = window.__freeze ? 0 : Math.sin(tClock * 3.0) * 0.05;
+    const py = _wp.y + 0.72 * s + 0.18 + waveBob + prizeBounce * 0.26;
+
+    if (standeeMesh.visible){
+      standeeMesh.position.set(_wp.x, py, _wp.z + 0.55);
+      standeeMesh.scale.set(s, s, 1);
+      standeeMesh.rotation.set(0, Math.sin(spinAngle * 0.85) * 0.34, Math.sin(tClock * 2.2) * 0.04);
+    } else if (customGlbGroup.visible){
+      customGlbGroup.position.set(0, CH_Y1 + 0.88 + waveBob + prizeBounce * 0.26, 0);
+      customGlbGroup.scale.setScalar(s);
+      customGlbGroup.rotation.y = spinAngle;
+    } else if (activeRec){
+      activeRec.mesh.visible = prizePop > 0.03;
+      activeRec.setAngle(spinAngle);
+      activeRec.mesh.scale.setScalar(s);
+      activeRec.mesh.position.set(_wp.x, py, _wp.z + 0.55);
+    }
+
+    if (!window.__freeze && Math.random() < dt * 3.6){
+      const T = TIERS[curItem.tier];
+      fx.burst(fx.kira, 1, { origin: [_wp.x + (Math.random() - 0.5) * 1.4, py + (Math.random() - 0.4) * 1.0, _wp.z + 0.75], speed: 0.9, colors: T.fx, up: 0.8, life: 0.85, size: 0.65, ringR: 0 });
+    }
+  }
+
+  fx.step(dt);
+
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear(true, true, false);
+  renderer.render(bgScene, camera);
+  ink.render(mainScene, camera);
+  renderer.render(overlayScene, camera);
+  renderer.render(spriteScene, camera);
+  renderer.render(fxScene, camera);
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- QA & Video Recording Hooks ---------------- */
+window.__ready = false;
+initialPrefetch.then(() => { window.__ready = true; });
+window.__sound = DropSound;
+window.__setPivot = rad => { window.__pivotOverride = rad; };
+window.__setFileHover = v => setFileHovering(v);
+window.__dropDemo = (idx = 0) => startFileDrop(DEMO_FILES[idx % DEMO_FILES.length]);
+window.__reset = () => resetDropzone({ withAudio: true });
+window.__getDemoCardScreen = idx => {
+  const r = demoCards[idx].getBoundingClientRect();
+  return [r.left + r.width * 0.5, r.top + r.height * 0.5];
+};
+window.__getAgainBtnScreen = () => {
+  const r = againBtn.getBoundingClientRect();
+  return [r.left + r.width * 0.5, r.top + r.height * 0.5];
+};
+window.__getChamberScreen = () => getChamberScreenCenter();
+window.__state = () => ({
+  ready: window.__ready,
+  phase,
+  itemName: curItem?.name || null,
+  capVisible: cap.g.visible,
+  smokeVisible: smokeGroup.visible,
+  standeeVisible: standeeMesh.visible,
+  mascotVisible: !!(activeRec && activeRec.mesh.visible),
+  toysCached: toyCache.size,
+  fps: Number(fpsSmooth.toFixed(1)),
+});
+
+window.addEventListener('message', e => {
+  if (e.data?.type === 'cc:reset') resetDropzone({ withAudio: true });
+});
+updateUI();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

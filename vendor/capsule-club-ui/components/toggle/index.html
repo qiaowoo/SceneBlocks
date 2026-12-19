@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Capsule Toggle · Capsule Club UI</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#3d2470; --cream:#fff8ee; --butter:#ffe27a; --pink:#ff9bc8; --mint:#a8f0cf; --pop:cubic-bezier(.2,.9,.25,1.25); }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;background:#ffffff;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+  #gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+  #gl.dragging{cursor:grabbing}
+  .dock{position:fixed;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:5}
+  .pill{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:.03em;
+        color:var(--ink);background:#ffffff;border:2.5px solid var(--ink);border-radius:999px;padding:7px 18px;
+        box-shadow:0 3.5px 0 var(--ink);transition:transform .28s var(--pop),background .22s;cursor:pointer}
+  .pill.bump{transform:scale(1.12)}
+  .pill.holo{background:linear-gradient(115deg,#eef3ff 0%,#a8e6ff 22%,#ffc2ee 46%,#fff2b2 70%,#b4ffd9 88%,#d7c0ff 100%);background-size:220% 220%;animation:holoShift 2.2s linear infinite}
+  @keyframes holoShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:#d8cef0;transition:background .2s}
+  .dot.on{background:#5ce09e}
+</style>
+</head>
+<body>
+<canvas id="gl" role="switch" aria-checked="false" aria-label="Capsule Toggle" tabindex="0"></canvas>
+<div class="dock">
+  <button class="pill" id="statusPill" type="button">
+    <span class="dot" id="dot"></span>
+    <span id="statusText">OFF · Tap or drag capsule</span>
+  </button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {
+  INK_COL, holoTime, TIERS, toonMat, InkPipeline, roundedBox, makeSplitCapsule,
+  styleSplitCapsule, makeHoverShadow, STICKER_CATALOG, loadHoloSticker, FxStage, sfx, nextPid, watchCanvasActive, emitComponentEvent
+} from '../../engine/cc-engine.js';
+
+const canvas = document.getElementById('gl');
+const statusPill = document.getElementById('statusPill');
+const statusText = document.getElementById('statusText');
+const dot = document.getElementById('dot');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = false;
+
+const bgScene = new THREE.Scene();
+const mainScene = new THREE.Scene();
+const spriteScene = new THREE.Scene();
+const fxScene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+camera.position.set(0, 0.55, 8.8);
+camera.lookAt(0, 0.08, 0);
+
+const ink = new InkPipeline(renderer, {
+  ss: 1.50, maxDimPx: 1500, outerOut: 2.15, outerIn: 0.46, silSigma: 1.65, partSigma: 1.25,
+  sharpInner: true, innerW: 1.24,
+});
+const fx = new FxStage(bgScene, fxScene);
+
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  const dpr = Math.min(devicePixelRatio, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.position.z = w < h ? 10.6 / Math.max(0.76, w / h) : 9.4;
+  camera.updateProjectionMatrix();
+  ink.resize(w, h);
+}
+addEventListener('resize', resize); resize();
+
+// Hovering root + soft ground shadow on pure white
+const root = new THREE.Group();
+mainScene.add(root);
+const hoverShadow = makeHoverShadow(5.4, 2.2, -1.62);
+bgScene.add(hoverShadow);
+
+// Chunky 3D pastel pill track housing (outer cream rim + inner recessed color track — zero extra concentric bevel lines!)
+const trackOuter = roundedBox(4.05, 1.56, 0.72, 0.78, '#fff8ee', {
+  strokeScale: 1.05, boxLine: 0, shade: '#e8dff5', deepShade: '#cbc0e6'
+});
+root.add(trackOuter);
+
+const trackInnerMat = toonMat({
+  color: '#e6deff', shade: '#cfc2f5', deepShade: '#b3a1e6', directShade: true,
+  partId: nextPid(), strokeScale: 0.92
+});
+const trackInnerGeo = roundedBox(3.60, 1.12, 0.42, 0.56, '#e6deff', { boxLine: 0 }).geometry;
+const trackInner = new THREE.Mesh(trackInnerGeo, trackInnerMat);
+trackInner.position.set(0, 0, 0.22);
+root.add(trackInner);
+
+// Subtle track state indicator icons (hollow O on right, vertical bar | on left)
+const barI = roundedBox(0.11, 0.42, 0.08, 0.05, '#b6a5df', { strokeScale: 0.55, boxLine: 0, shade: '#9b89cc', deepShade: '#7d6bb3' });
+barI.position.set(-1.12, 0, 0.44);
+root.add(barI);
+
+const ringO = new THREE.Mesh(
+  new THREE.TorusGeometry(0.19, 0.052, 14, 32),
+  toonMat({ color: '#b6a5df', shade: '#9b89cc', deepShade: '#7d6bb3', directShade: true, partId: nextPid(), strokeScale: 0.55 })
+);
+ringO.position.set(1.12, 0, 0.44);
+root.add(ringO);
+
+// 3D Split Gacha Capsule Thumb!
+const CAP_R = 0.68;
+const X_OFF = -1.06, X_ON = 1.06;
+const cap = makeSplitCapsule(CAP_R, 1.02);
+cap.g.position.set(X_OFF, 0, 0.58);
+root.add(cap.g);
+
+// Full 50-character Holographic Die-Cut Sticker roster (favorites first, then full collection!)
+const HERO_ORDER = ['bogwart','sir-quacks','mecha-bogwart','dragon-pip','ramen-bruno','chunky-pigeon','matcha-boba','golden-bogwart','astro-bunny','samurai-snail','pip-bruno','offduty'];
+const TOYS = [
+  ...HERO_ORDER.map(id => STICKER_CATALOG.find(s => s.id === id)).filter(Boolean),
+  ...STICKER_CATALOG.filter(s => !HERO_ORDER.includes(s.id)),
+].map(s => ({ id: s.id, tier: s.tier, name: s.name, size: 2.26, yOff: 0.44 }));
+const toySprites = {};
+let activeToyIdx = -1;
+
+async function ensureToy(idx){
+  const t = TOYS[(idx + TOYS.length) % TOYS.length];
+  if (toySprites[t.id]) return toySprites[t.id];
+  const sp = await loadHoloSticker(t.id, { basePath: '../../stickers', size: t.size, tier: t.tier, renderer });
+  sp.mesh.visible = false;
+  spriteScene.add(sp.mesh);
+  toySprites[t.id] = sp;
+  return sp;
+}
+
+// State + spring physics (randomized ball on startup and every toggle!)
+let isOn = false;
+let slide = 0, slideVel = 0;      // 0 = OFF, 1 = ON
+let openT = 0, openVel = 0;       // 0 = closed, 1 = cracked open!
+let toyPop = 0, toyPopVel = 0;    // 0 = hidden inside, 1 = popped out!
+let squash = 0, shake = 0, spinT = 0, tClock = 0;
+let dragging = false, dragMoved = false, dragStartX = 0, dragStartSlide = 0;
+let hover = false;
+
+function rollNextToyIdx(excludeIdx = -1){
+  let idx = (Math.random() * TOYS.length) | 0;
+  if (TOYS.length > 1 && idx === excludeIdx) idx = (idx + 1 + ((Math.random() * (TOYS.length - 1)) | 0)) % TOYS.length;
+  return idx;
+}
+let pendingToyIdx = rollNextToyIdx(-1);
+styleSplitCapsule(cap, TOYS[pendingToyIdx].tier, { splitPids: false });
+
+function updatePill(){
+  const t = TOYS[Math.max(0, activeToyIdx)];
+  const T = TIERS[t.tier];
+  canvas.setAttribute('aria-checked', isOn ? 'true' : 'false');
+  dot.classList.toggle('on', isOn);
+  statusPill.classList.remove('holo', 'bump');
+  void statusPill.offsetWidth;
+  if (isOn){
+    statusText.textContent = `ON · ${t.name}`;
+    if (T.tagBg === 'holo'){ statusPill.classList.add('holo'); statusPill.style.background = ''; }
+    else { statusPill.style.background = T.tagBg; }
+  } else {
+    statusText.textContent = 'OFF · Tap or drag capsule';
+    statusPill.style.background = '#ffffff';
+  }
+  statusPill.classList.add('bump');
+  setTimeout(() => statusPill.classList.remove('bump'), 340);
+}
+
+async function setOn(next, forcedIdx = null){
+  if (next === isOn && forcedIdx === null) return;
+  isOn = next;
+  if (isOn){
+    if (forcedIdx !== null) activeToyIdx = forcedIdx % TOYS.length;
+    else activeToyIdx = pendingToyIdx;
+    pendingToyIdx = rollNextToyIdx(activeToyIdx);
+    const t = TOYS[activeToyIdx];
+    const T = TIERS[t.tier];
+    await ensureToy(activeToyIdx);
+    // Preload next randomized ball's sticker quietly in background
+    ensureToy(pendingToyIdx);
+    styleSplitCapsule(cap, t.tier, { splitPids: true });
+    cap.topMat.uniforms.partId.value = cap.pidTop;
+    cap.botMat.uniforms.partId.value = cap.pidBot;
+    slideVel = 8.5;
+    openVel = 14.0;
+    toyPopVel = 15.5;
+    squash = 1.0;
+    shake = t.tier >= 4 ? 0.14 : 0.08;
+    spinT = -0.15;
+    sfx.pop(t.tier);
+    if (t.tier === 5) sfx.chime();
+
+    // Anime sakuga pop burst right at the right side of the toggle!
+    const bx = X_ON, by = 0.35;
+    const isHolo = T.cap === 'holo';
+    if (t.tier >= 4) fx.triggerFissure({ x: bx, y: by, color: T.main, holo: isHolo, dur: 190, peak: t.tier === 5 ? 0.58 : 0.42 });
+    fx.spawnBurst({ x: bx, y: by, z: -0.35, color: T.main, core: T.core, holo: isHolo, spikes: 12 + t.tier, maxScale: 2.1 + t.tier * 0.25, dur: 440 });
+    fx.spawnWave({ x: bx, y: by, z: -0.4, color: T.main, core: '#ffffff', holo: isHolo, maxScale: 2.9 + t.tier * 0.35, dur: 500, thick: 0.10 });
+    fx.burst(fx.smoke, 14 + t.tier * 2, { origin: [bx, by, -0.1], speed: 4.8, colors: T.smoke, up: 0.5, life: 0.72, g: 0.4, size: 0.92, ringR: 0.42 });
+    fx.burst(fx.streaks, 22 + t.tier * 4, { origin: [bx, by, -0.05], speed: 10.2, colors: T.fx, up: 0.1, life: 0.38, size: 0.92, ringR: 0.35 });
+    fx.burst(fx.kira, 10 + t.tier * 2, { origin: [bx, by, 0.8], speed: 5.2, colors: T.fx, up: 0.7, life: 0.92, g: -1.4, size: 0.85, ringR: 0.55 });
+    if (t.tier >= 3) fx.burst(fx.confetti, 22 + t.tier * 6, { origin: [bx, by, 0.85], speed: 6.4, colors: T.fx, up: 2.0, g: -6.8, life: 1.25, ringR: 0.45 });
+  } else {
+    // Bonk top dome back down over the grumpy toy & snap shut (re-rolling next ball's color!)
+    sfx.bonk();
+    squash = -0.85;
+    shake = 0.06;
+    slideVel = -7.5;
+    openVel = -11.0;
+    toyPopVel = -12.0;
+    fx.burst(fx.smoke, 9, { origin: [X_ON, 0.1, 0.7], speed: 2.3, colors: ['#e6deff','#ffffff'], up: 0.35, life: 0.62, size: 0.68, ringR: 0.18 });
+    setTimeout(() => { if (!isOn) styleSplitCapsule(cap, TOYS[pendingToyIdx].tier, { splitPids: false }); }, 340);
+  }
+  updatePill();
+  const active = TOYS[Math.max(0, activeToyIdx)];
+  emitComponentEvent('toggle', 'change', {
+    checked: isOn,
+    sticker: isOn && active ? { id: active.id, name: active.name, tier: active.tier } : null,
+  });
+}
+
+// Track color lerp targets
+const colOff = new THREE.Color('#e6deff'), shOff = new THREE.Color('#cfc2f5'), dpOff = new THREE.Color('#b3a1e6');
+const colCur = colOff.clone(), shCur = shOff.clone(), dpCur = dpOff.clone();
+const colTgt = colOff.clone(), shTgt = shOff.clone(), dpTgt = dpOff.clone();
+
+// Pointer click + horizontal drag interaction
+canvas.addEventListener('pointerdown', e => {
+  dragging = true; dragMoved = false; dragStartX = e.clientX; dragStartSlide = slide;
+  canvas.classList.add('dragging');
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  hover = true;
+  if (!dragging) return;
+  const dx = e.clientX - dragStartX;
+  if (Math.abs(dx) > 8) dragMoved = true;
+  if (dragMoved){
+    slide = Math.max(0, Math.min(1, dragStartSlide + dx / 150));
+  }
+});
+canvas.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  dragging = false; canvas.classList.remove('dragging');
+  if (!dragMoved) setOn(!isOn);
+  else setOn(slide >= 0.5);
+});
+canvas.addEventListener('pointerleave', () => { hover = false; });
+canvas.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); setOn(!isOn); } });
+statusPill.addEventListener('click', () => setOn(!isOn));
+window.addEventListener('message', e => {
+  if (e.data?.type === 'cc:toggle') setOn(typeof e.data.checked === 'boolean' ? e.data.checked : !isOn);
+});
+
+// Main 60fps loop
+let last = performance.now();
+const _wp = new THREE.Vector3();
+const isCanvasActive = watchCanvasActive(canvas, () => requestAnimationFrame(frame));
+function frame(now){
+  if (!isCanvasActive()) return;
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  tClock += dt; holoTime.value += dt;
+
+  // Springs for slide, capsule lid crack, and toy pop-out!
+  if (!dragging){
+    const targetSlide = isOn ? 1 : 0;
+    slideVel += (targetSlide - slide) * 190 * dt;
+    slideVel *= Math.exp(-15 * dt);
+    slide = Math.max(-0.08, Math.min(1.08, slide + slideVel * dt));
+  }
+  const targetOpen = (isOn && slide > 0.62) ? 1 : 0;
+  openVel += (targetOpen - openT) * 210 * dt;
+  openVel *= Math.exp(-13.5 * dt);
+  openT = Math.max(0, Math.min(1.22, openT + openVel * dt));
+
+  const targetPop = (isOn && openT > 0.25) ? 1 : 0;
+  toyPopVel += (targetPop - toyPop) * 220 * dt;
+  toyPopVel *= Math.exp(-12.5 * dt);
+  toyPop = Math.max(0, Math.min(1.22, toyPop + toyPopVel * dt));
+
+  squash *= Math.exp(-14 * dt);
+  shake *= Math.exp(-15 * dt);
+
+  // Hover levitation on pure white!
+  const bob = window.__freeze ? 0 : Math.sin(tClock * 1.85);
+  root.position.set(
+    (Math.random() - 0.5) * shake,
+    0.05 + bob * 0.09 + (Math.random() - 0.5) * shake,
+    0
+  );
+  root.rotation.y = window.__freeze ? 0.14 : 0.14 + Math.sin(tClock * 0.65) * 0.09 + (slide - 0.5) * 0.16;
+  root.rotation.x = window.__freeze ? 0.06 : 0.06 + Math.sin(tClock * 1.1) * 0.025;
+  hoverShadow.scale.setScalar(1.0 - bob * 0.08);
+  hoverShadow.material.uniforms.uOp.value = 0.23 - bob * 0.045;
+
+  // Capsule roll + squash-stretch + hinged crack-open dome!
+  const cx = X_OFF + (X_ON - X_OFF) * slide;
+  cap.g.position.set(cx, 0, 0.58);
+  const sq = squash * 0.14;
+  cap.g.scale.set(1 - sq, 1 + sq, 1 - sq * 0.5);
+  // While closed & rolling, roll around Z; once open, level out cleanly so the toy stands upright!
+  const rollZ = -slide * Math.PI * 2 * (1 - Math.min(1, openT * 1.5));
+  cap.g.rotation.set(0, 0, rollZ);
+
+  // Top dome hinges back & up like a playful popped capsule lid floating behind the toy!
+  const lid = Math.max(0, openT);
+  cap.topPivot.position.set(lid * 0.46, lid * 0.96, -lid * 0.22);
+  cap.topPivot.rotation.set(-lid * 0.18, 0, -lid * 1.05);
+  cap.botPivot.position.set(0, -lid * 0.14, 0);
+  cap.botPivot.rotation.set(lid * 0.12, 0, 0);
+  if (openT < 0.03) cap.botMat.uniforms.partId.value = cap.pidTop;
+  else cap.botMat.uniforms.partId.value = cap.pidBot;
+
+  // Track fill color smoothly matches active toy rarity (including live Holo foil on 5★!)
+  const curToy = TOYS[Math.max(0, activeToyIdx)];
+  const curTier = TIERS[curToy.tier];
+  const iu = trackInnerMat.uniforms;
+  if (isOn && curTier.cap === 'holo'){
+    iu.holo.value = slide > 0.45 ? 1.0 : 0.0;
+  } else {
+    iu.holo.value = 0.0;
+    if (isOn){
+      colTgt.set(curTier.cap); shTgt.set(curTier.capShade); dpTgt.set(curTier.capShade).multiplyScalar(0.72);
+    } else {
+      colTgt.copy(colOff); shTgt.copy(shOff); dpTgt.copy(dpOff);
+    }
+    colCur.lerp(colTgt, Math.min(1, dt * 12));
+    shCur.lerp(shTgt, Math.min(1, dt * 12));
+    dpCur.lerp(dpTgt, Math.min(1, dt * 12));
+    iu.color.value.copy(colCur); iu.shade.value.copy(shCur); iu.deepShade.value.copy(dpCur);
+  }
+
+  // Position & spin the active 180-frame toy right inside the cracked capsule half!
+  root.updateMatrixWorld(true);
+  cap.botPivot.getWorldPosition(_wp);
+  for (const t of TOYS){
+    const sp = toySprites[t.id];
+    if (!sp) continue;
+    const show = (t === curToy) && toyPop > 0.03;
+    sp.mesh.visible = show;
+    if (show){
+      if (!window.__freeze) spinT += dt * 0.85;
+      sp.setAngle(spinT);
+      const s = Math.max(0.01, toyPop);
+      sp.mesh.scale.setScalar(s);
+      sp.mesh.position.set(_wp.x, _wp.y + curToy.yOff * s + 0.16, _wp.z + 0.42);
+    }
+  }
+
+  fx.step(dt);
+
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear(true, true, false);
+  renderer.render(bgScene, camera);
+  ink.render(mainScene, camera);
+  renderer.render(spriteScene, camera);
+  renderer.render(fxScene, camera);
+  requestAnimationFrame(frame);
+}
+
+// Start rendering immediately (zero blank frame on load!) while preloading initial random ball's sticker!
+requestAnimationFrame(frame);
+ensureToy(pendingToyIdx).then(() => {
+  window.__ready = true;
+});
+
+window.__toggle = () => setOn(!isOn);
+window.__setOn = (v, idx = null) => setOn(!!v, idx);
+</script>
+</body>
+</html>
