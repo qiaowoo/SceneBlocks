@@ -1,0 +1,58 @@
+/* Mechanical feedback: press, detent, release. No constant attention-seeking motion. */
+:root {
+  --studio-spring: cubic-bezier(.18, 1.35, .4, 1);
+  --studio-press: 90ms;
+  --studio-release: 210ms;
+}
+.capture-pod-button, #snap, #play { animation: none; }
+button, summary, .asset-file a {
+  transition: translate var(--studio-release) var(--studio-spring), scale var(--studio-release) var(--studio-spring), box-shadow 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled):hover, #models button.asset-card:not(:disabled):hover, #strip button:not(:disabled):hover {
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover, summary:hover, .asset-file a:hover { translate: 0 -2px; }
+}
+button:not(:disabled):active, #models button.asset-card:not(:disabled):active, #strip button:not(:disabled):active, summary:active, .asset-file a:active {
+  transform: none !important;
+  translate: 0 3px;
+  scale: .98;
+  transition-duration: var(--studio-press);
+  box-shadow: 0 1px 0 var(--capsule-ink) !important;
+}
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; translate: none; scale: none; }
+:where(button, summary, a, input, select, textarea, capsule-toggle):focus-visible { outline: 3px solid var(--capsule-ink); outline-offset: 3px; }
+:is(#assetTabs,#assetCategories,.asset-view-switch,#sceneLibrary nav) button:is(.on,[aria-selected="true"],[aria-pressed="true"]),
+#models button.asset-card.on {
+  box-shadow: inset 0 2px 0 #3d247035, 0 1px 0 var(--capsule-ink) !important;
+  border-color: var(--capsule-ink) !important;
+}
+#models button.asset-card.on { background: var(--capsule-mint); }
+#stage [data-studio-feedback="lock"] { animation: studio-object-lock 280ms var(--studio-spring); }
+[data-studio-feedback="click"] { animation: studio-click 220ms var(--studio-spring); }
+[data-studio-feedback="lock"] { animation: studio-lock 260ms var(--studio-spring); }
+[data-studio-feedback="open"] { animation: studio-open 300ms var(--studio-spring) !important; }
+[data-studio-feedback="success"] { animation: studio-confirm 440ms ease-out; }
+[data-studio-feedback="error"] { animation: studio-denied 300ms ease-out; }
+[data-studio-feedback="pending"] { animation: studio-click 220ms var(--studio-spring); }
+/* Light up the actual output, not every capsule event. */
+#stage[data-studio-feedback="success"] { animation: none; }
+#stage[data-studio-feedback="success"]::after { background: var(--capsule-mint); animation: studio-led 440ms ease-out; }
+#monitor[data-studio-feedback="success"]::after { background: var(--capsule-mint); animation: studio-led 440ms ease-out; }
+#monitor[data-studio-feedback="error"]::after { background: var(--capsule-pink); }
+#strip button[data-studio-feedback="success"] { outline: 3px solid var(--capsule-mint); outline-offset: -4px; }
+#creatorStatus[data-tone="success"], [role="status"][data-studio-feedback="success"] { background-color: #a8f0cf66; }
+#creatorStatus[data-tone="error"], [role="status"][data-studio-feedback="error"] { background-color: #ff9bc844; }
+@keyframes studio-click { 0% { scale: .975; } 55% { scale: 1.02; } 100% { scale: 1; } }
+@keyframes studio-lock { 0% { scale: .97; } 55% { scale: 1.025; } 100% { scale: 1; } }
+@keyframes studio-open { 0% { opacity: .5; scale: .985; } 65% { opacity: 1; scale: 1.005; } 100% { opacity: 1; scale: 1; } }
+@keyframes studio-confirm { 0%,100% { filter: none; } 42% { filter: drop-shadow(0 0 5px #36c79f99); } }
+@keyframes studio-denied { 0%,100% { translate: 0 0; } 25% { translate: -2px 0; } 65% { translate: 2px 0; } }
+@keyframes studio-led { from { box-shadow: 0 0 0 5px #a8f0cf88; } to { box-shadow: 0 0 0 0 #a8f0cf00; } }
+@keyframes studio-object-lock { 50% { filter: drop-shadow(0 0 3px #e3ad28aa); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  button, summary, a { translate: none !important; scale: none !important; transform: none !important; }
+}

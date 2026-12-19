@@ -8,7 +8,7 @@
   `);
 
   const q = id => document.getElementById(id);
-  document.querySelector('.scene-controls')?.append(q('viewControls'));
+  q('sceneCamera').append(q('viewControls'));
   const monitor = q('monitor');
   monitor.innerHTML = `
     <div class="camera-screen">
@@ -58,6 +58,7 @@
       error.textContent = '请通过 localhost 或 HTTPS 打开，并使用支持摄像头的浏览器。';
       error.hidden = false;
       showCameraStatus(false);
+      window.StudioFeedback?.error(error);
       return;
     }
 
@@ -77,6 +78,7 @@
       real.srcObject = stream;
       await real.play();
       showCameraStatus(true);
+      window.StudioFeedback?.success(monitor);
       stream.getVideoTracks().forEach(track => track.addEventListener('ended', stopCamera));
     } catch (cause) {
       stopCamera();
@@ -84,6 +86,7 @@
         ? '未获摄像头权限，请在浏览器中允许访问。'
         : `无法连接摄像头：${cause.message}`;
       error.hidden = false;
+      window.StudioFeedback?.error(error);
     } finally {
       starting = false;
       q('startRealCamera').disabled = false;

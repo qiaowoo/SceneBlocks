@@ -490,8 +490,11 @@ footer {
   #viewControls capsule-toggle { width: 112px !important; height: 84px !important; }
 }
 
-/* GULUBAI branding and scene selector / physical camera control cluster. */
+/* Center the brand and keep all scene controls in the inspiration library. */
 header.studio-brand {
+  left: 50% !important;
+  top: 14px;
+  translate: -50% 0;
   padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
@@ -499,24 +502,122 @@ header.studio-brand {
   outline: 0 !important;
 }
 header.studio-brand::after { display: none; }
-.gulubai-logo { display: block; width: clamp(148px, 13vw, 280px); height: auto; object-fit: contain; }
-.scene-controls { display: contents; }
-@media (min-width: 851px) {
-  .scene-controls { position: fixed; z-index: 6; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; }
-  .scene-controls nav { position: static !important; transform: none !important; flex: 0 0 auto; }
-  .scene-controls #viewControls { position: static !important; transform: none !important; flex: 0 0 auto; padding: 0 !important; margin: 0 !important; max-width: none; }
-  .scene-controls #viewControls capsule-toggle { width: 150px !important; height: 110px !important; }
+.gulubai-logo { display: block; width: clamp(148px, 13vw, 260px); height: auto; max-height: 92px; object-fit: contain; }
+#sceneLibrary[hidden], #assetContext[hidden], #assetContent[hidden] { display: none !important; }
+#sceneLibrary { display: flex; flex-direction: column; gap: 18px; overflow: auto; min-height: 0; padding: 4px 3px 8px; }
+#sceneLibrary nav {
+  position: static !important; transform: none !important; animation: none;
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px;
+  width: 100%; padding: 0; white-space: normal;
 }
-@media (min-width: 1400px) and (min-height: 800px) {
-  .scene-controls { top: var(--studio-edge); gap: 18px; }
-  .scene-controls #viewControls capsule-toggle { width: clamp(168px, 7.6vw, 195px) !important; height: clamp(110px, 5vw, 128px) !important; }
+#sceneLibrary nav button {
+  min-width: 0; min-height: 76px; display: flex; flex-direction: column;
+  gap: 8px; padding: 10px 4px; font-size: clamp(12px, .8vw, 16px);
+  line-height: 1.2; background: #fff; border: 2px solid var(--capsule-ink);
+  border-radius: 14px; box-shadow: 0 3px 0 var(--capsule-ink);
 }
-@media (min-width: 851px) and (max-width: 1100px) {
-  .scene-controls { gap: 5px; }
-  .scene-controls #viewControls capsule-toggle { width: 116px !important; height: 92px !important; }
-  .gulubai-logo { width: 138px; }
+#sceneLibrary nav button.on { background: var(--capsule-butter); }
+#sceneLibrary .scene-symbol { width: 36px; height: 36px; }
+#sceneLibrary nav .ic { display: block; }
+#sceneCamera { border-top: 1.5px dashed #3d247044; padding-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
+#sceneCamera #viewControls { position: static !important; inset: auto !important; transform: none !important; padding: 0; width: auto; max-width: none; animation: none; justify-content: center; }
+#sceneCamera capsule-toggle { width: 150px !important; height: 100px !important; }
+#assetTabs button { min-width: 0; white-space: normal; }
+@media(min-width:851px) {
+  :root { --inspiration-top: 116px; --inspiration-width: clamp(260px,22vw,340px); --inspiration-edge: 24px; }
+  #assetDrawer, body.assets-claw #assetDrawer { width: var(--inspiration-width) !important; top: var(--inspiration-top); left: var(--inspiration-edge); }
+  #assetLauncher { top: var(--inspiration-top); left: var(--inspiration-edge); }
+  #stage, #stage.lens { top: var(--inspiration-top) !important; left: calc(var(--inspiration-edge) + var(--inspiration-width) + 18px) !important; }
+  body:not(.assets-open) #stage, body:not(.assets-open) #stage.lens { left: calc(var(--inspiration-edge) + 110px) !important; }
+  #monitor { top: calc(var(--inspiration-top) + 14px); }
 }
-@media (max-width: 850px) {
-  .gulubai-logo { width: 132px; }
-  #viewControls capsule-toggle { width: 124px !important; height: 92px !important; }
+@media(min-width:1400px) and (min-height:800px) {
+  :root { --inspiration-width: var(--studio-library); --inspiration-edge: var(--studio-edge); --inspiration-top: calc(var(--studio-edge) + 106px); }
+  header.studio-brand { top: var(--studio-edge); }
+}
+@media(max-width:850px) {
+  header.studio-brand { top: 10px; }
+  .gulubai-logo { width: 148px; max-height: 76px; }
+  #assetLauncher { top: 90px; }
+  #assetDrawer { top: 90px; width: auto; max-width: calc(100vw - 20px); }
+  #stage,#stage.lens { top: 144px !important; }
+  #monitor { top: 154px; }
+}
+
+/* Compact the scene library on shorter desktop displays without hiding the toggle. */
+@media(min-width:851px) and (max-height:760px) {
+  :root { --inspiration-top: 96px; }
+  #sceneLibrary { gap: 12px; padding-bottom: 5px; }
+  #sceneLibrary nav { gap: 8px; }
+  #sceneLibrary nav button { min-height: 60px; gap: 5px; padding: 6px 4px; }
+  #sceneLibrary .scene-symbol { width: 30px; height: 30px; }
+  #sceneCamera { padding-top: 8px; gap: 0; }
+  #sceneCamera capsule-toggle { width: 132px !important; height: 90px !important; }
+}
+
+/* Give the tangible claw experience the largest area in the inspiration library. */
+.asset-browse-controls { display: flex; flex: none; align-items: stretch; gap: 8px; }
+.asset-browse-controls .asset-view-switch { flex: 1 0 52%; }
+.asset-browse-controls #assetSearch { min-width: 0; flex: 1 1 0; width: auto; }
+#assetClawMode.on { background: var(--capsule-butter); }
+#assetDrawer .asset-claw-feedback { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 9px; padding: 3px 5px 6px; flex: none; }
+#assetDrawer .asset-claw-feedback .asset-note { padding: 0; font-size: 10px; line-height: 1.35; }
+#assetPoolLabel { flex: none; }
+#assetClawStatus { flex: 1 1 130px; }
+@media(min-width:851px) {
+  :root { --inspiration-width: clamp(330px,37vw,700px); }
+  #assetDrawer, body.assets-claw #assetDrawer { bottom: 100px !important; }
+  #assetDrawer #assetContent { overflow: auto; }
+  #assetDrawer .asset-library { grid-template-columns: clamp(48px,4.7vw,78px) minmax(0,1fr); height: auto; min-height: 0; flex: 1 0 auto; }
+  body.assets-claw #assetDrawer .asset-library { flex: 1 1 auto; min-height: 275px; }
+  body.assets-claw #assetCategories { max-height: 100%; overflow-y: auto; scrollbar-width: thin; }
+  body.assets-claw #assetBuiltins { display: flex; min-height: 0; height: 100%; }
+  body.assets-claw #assetDrawer .asset-claw-console { display: flex; flex: 1; flex-direction: column; height: 100%; padding: 4px; }
+  body.assets-claw #assetClaw { flex: 1 1 auto; height: auto !important; min-height: 245px; width: 100%; }
+  #assetDrawer .asset-browse-controls .asset-view-switch button { font-size: clamp(11px,.75vw,16px); padding-inline: 5px; }
+  #assetDrawer #assetContext { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+  #assetDrawer #assetContext button { flex: none; }
+  #stage svg { transform: scale(1); }
+}
+@media(min-width:851px) and (max-height:760px) {
+  #assetDrawer, body.assets-claw #assetDrawer { gap: 6px; padding: 10px; bottom: 96px !important; }
+  #assetDrawer .asset-heading small { display: none; }
+  #assetDrawer #assetContext { padding-block: 3px; }
+  #assetDrawer .asset-browse-controls #assetSearch { padding-block: 5px; }
+  #assetDrawer .asset-browse-controls .asset-view-switch button { padding-block: 5px; }
+  #assetDrawer #assetCategories button { min-height: 38px; padding: 3px 1px; }
+}
+@media(min-width:851px) and (max-width:1399px), (min-width:851px) and (max-height:799px) {
+  body.assets-open footer { left: calc(var(--inspiration-edge) + var(--inspiration-width) + 18px) !important; right: 24px !important; width: auto; }
+  #strip { min-width: 0; flex: 1 1 auto; max-width: none; }
+  #strip button { width: clamp(65px,8vw,112px); }
+  .storyboard-label { display: none; }
+}
+@media(min-width:1400px) and (min-height:800px) {
+  :root { --studio-library: var(--inspiration-width); }
+  #assetDrawer, body.assets-claw #assetDrawer { bottom: var(--studio-edge) !important; }
+  #assetDrawer .asset-claw-feedback .asset-note { font-size: clamp(11px,.65vw,15px); }
+}
+@media(max-width:850px) {
+  .asset-browse-controls { flex-wrap: wrap; }
+  .asset-browse-controls .asset-view-switch { flex: 1 1 52%; }
+  .asset-browse-controls #assetSearch { flex: 1 1 110px; }
+}
+
+/* Let the left library reach the bottom edge; keep creation actions with the stage. */
+@media(min-width:851px) and (max-width:1399px), (min-width:851px) and (max-height:799px) {
+  #assetDrawer, body.assets-claw #assetDrawer { bottom: 22px !important; }
+  body.assets-open #stage, body.assets-open #stage.lens { bottom: 172px !important; }
+  body.assets-open footer { bottom: 80px; }
+  body.assets-open .create-tools { left: auto !important; right: 24px !important; bottom: 15px !important; }
+  body.assets-claw #assetDrawer .asset-library { min-height: 290px; }
+  body.assets-claw #assetClaw { min-height: 260px; }
+}
+@media(min-width:851px) and (max-height:620px) {
+  :root { --inspiration-top: 84px; }
+  #assetDrawer, body.assets-claw #assetDrawer { padding: 8px; gap: 5px; }
+  #assetDrawer .asset-heading { padding-block: 0; }
+  #assetDrawer #assetTabs button { padding-block: 6px; }
+  body.assets-open #stage, body.assets-open #stage.lens { bottom: 154px !important; }
+  body.assets-open footer { bottom: 70px; }
 }

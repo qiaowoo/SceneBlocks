@@ -51,7 +51,7 @@
     if (next) loader.reload?.();
   }
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const setStatus = (message, tone = '') => { status.textContent = message; status.dataset.tone = tone; };
+  const setStatus = (message, tone = '') => { status.textContent = message; status.dataset.tone = tone; if (tone === 'success' || tone === 'error') window.StudioFeedback?.[tone](status); };
   const setListening = listening => { voice.classList.toggle('listening', listening); voice.querySelector('span').textContent = listening ? '停止录音' : '语音描述'; };
   function refreshReferences() {
     references = (shots.length ? shots : [state]).map(s => ({...s}));
