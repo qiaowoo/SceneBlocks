@@ -50,8 +50,9 @@ dialog button{background:#eef3fa}
 <button class="g hide" id="back"></button>
 <aside id="assetLauncher" class="g"><button id="openAssets" aria-label="打开素材仓库" aria-expanded="false" title="素材仓库"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1.5"/><path d="M5 10v9h14v-9M10 14h4"/></svg><span>素材仓库</span></button></aside><section id="assetDrawer" class="g" aria-label="素材仓库" hidden><div class="asset-heading"><strong><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1.5"/><path d="M5 10v9h14v-9M10 14h4"/></svg><span>素材仓库<small>ASSET CLUB</small></span></strong><button id="closeAssets" aria-label="关闭仓库">×</button></div><div id="assetTabs" role="tablist"></div><div id="assetContext"></div><div id="assetContent"><div id="models"></div></div></section>
 <div id="hint"></div>
-<footer class="g" aria-label="分镜工具"><span class="storyboard-label">分镜<small>STORYBOARD</small></span><div id="strip"></div><button id="snap" title="拍摄分镜（空格）" aria-label="拍摄分镜"><span></span></button><button id="play"></button></footer>
+<footer class="g" aria-label="分镜工具"><span class="storyboard-label">分镜<small>STORYBOARD</small></span><div id="strip"></div><button id="snap" title="拍摄分镜（空格）" aria-label="拍摄分镜"><span></span></button><button id="openCapturePod" class="capture-pod-button" title="3D 拍摄舱" aria-label="打开 3D 拍摄舱"></button><button id="play"></button></footer>
 <dialog id="pop" aria-label="分镜回放"><div id="film"></div><div id="ops"></div><button onclick="pop.close()">关闭</button></dialog>
+<dialog id="capturePod" class="capsule-dialog" aria-labelledby="capturePodTitle"><div class="capsule-dialog-head"><div><span>CAPSULE CAMERA</span><h2 id="capturePodTitle">3D 拍摄舱</h2><p>拉动星星，把当前机位收进分镜。</p></div><button id="closeCapturePod" aria-label="关闭 3D 拍摄舱">✕</button></div><capsule-star-pull id="captureStar" height="470" grid borderless title="拉动星星拍摄当前分镜"></capsule-star-pull><p class="capsule-dialog-note">星级只改变开启动画，不影响画面与机位数据。</p><p id="captureStatus" class="capsule-dialog-status" role="status"></p><div class="capsule-dialog-actions"><button id="captureNative">普通拍摄</button><button id="finishCapture">返回片场</button></div></dialog>
 <script>
 const $=s=>document.querySelector(s),stage=$('#stage'),mon=$('#monitor'),strip=$('#strip'),pop=$('#pop'),nav=$('nav')
 const I={cube:'<path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/>',leaf:'<path d="M5 20C5 11 11 5 20 5c0 9-6 15-15 15zM5 20l8-8"/>',wave:'<path d="M2 9c3-3 5-3 8 0s5 3 8 0 2-1 4-1M2 16c3-3 5-3 8 0s5 3 8 0 2-1 4-1"/>',
@@ -104,7 +105,13 @@ if(window.updateAssetContext)window.updateAssetContext()}
 const fade=()=>stage.animate([{opacity:.25,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:350,easing:'ease-out'})
 nav.innerHTML=SCENES.map(([k,n,i])=>`<button data-k="${k}"><span class="scene-symbol ${k}">${ic(i)}</span><span>${n}</span></button>`).join('')
 nav.querySelectorAll('button').forEach(e=>e.onclick=()=>{let k=e.dataset.k;if(k=='white')state.white=true;else{state.scene=k;state.white=false}shoot=false;draw();fade()})
-$('#back').innerHTML=ic('back')+'返回编辑';$('#play').innerHTML=ic('play')+'分镜回放'
+$('#back').innerHTML=ic('back')+'返回编辑';$('#play').innerHTML=ic('play')+'分镜回放';$('#openCapturePod').innerHTML=ic('cam')
+const capturePod=$('#capturePod'),captureStatus=$('#captureStatus')
+$('#openCapturePod').onclick=()=>{captureStatus.textContent='';capturePod.showModal();$('#captureStar').wake?.(5000)}
+$('#closeCapturePod').onclick=$('#finishCapture').onclick=()=>capturePod.close()
+$('#captureNative').onclick=()=>{$('#snap').click();captureStatus.textContent='已拍摄当前机位，共 '+shots.length+' 个分镜。'}
+$('#captureStar').addEventListener('pull',e=>{$('#snap').click();captureStatus.textContent='已拍摄当前机位，共 '+shots.length+' 个分镜 · '+e.detail.stars+' 星开启动画'})
+capturePod.addEventListener('keydown',e=>e.stopPropagation())
 $('#back').onclick=()=>{shoot=false;draw();fade()}
 function move(e){if(!drag||!dragTarget)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223),px=482+u/f,py=Math.max(dragTarget==='camera'?145:236,270+v/f);if(dragTarget==='camera'){state.x=px;state.y=py}else if(dragTarget==='primary'){state.a=px;state.b=py}else{state.extras=state.extras.map(o=>o.id===dragTarget?{...o,a:px,b:py}:o)}draw()}
 stage.onpointerdown=e=>{if(shoot)return;let hit=e.target.closest('[data-object]'),cameraHit=e.target.closest('[data-camera]');if(hit){selected=hit.dataset.object;dragTarget=selected;cam=false}else if(cameraHit){dragTarget='camera';cam=true}else{selected=null;dragTarget=null;draw();return}stage.setPointerCapture(e.pointerId);drag=true;draw()}

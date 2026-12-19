@@ -28,6 +28,7 @@ nav button.on{background:var(--butter);border-color:var(--ink);box-shadow:0 3px 
 #viewControls button{padding:7px 10px;color:var(--ink)}
 #viewControls button.on{background:var(--mint);box-shadow:none;border-color:transparent}
 #viewControls .view-adjust{border-color:#cdbce2}
+#viewControls #openViewPod{padding:7px 8px;background:var(--lilac);border:1.5px solid var(--ink);font-size:9px;box-shadow:0 2px 0 var(--ink)}
 #stage{inset:168px 32px 145px clamp(304px,24vw,378px);border:3px solid var(--ink);border-radius:30px;background:#f6f0fb;background-image:radial-gradient(#3d247016 1.2px,transparent 1.2px);background-size:18px 18px;box-shadow:0 8px 0 var(--ink),0 20px 45px #3d247018;overflow:hidden}
 #stage.lens{inset:168px 7% 145px clamp(304px,24vw,378px);border-radius:30px;background:#26174a}
 #stage svg{overflow:hidden;border-radius:25px}
@@ -49,6 +50,13 @@ nav button.on{background:var(--butter);border-color:var(--ink);box-shadow:0 3px 
 #assetContext button{color:var(--ink);font-size:10px;text-decoration:underline;text-underline-offset:2px}
 #assetSearch,#assetEndpoint,#assetPrompt{background:#fff;border:2px solid #ded0eb;color:var(--ink);border-radius:12px}
 #assetSearch:focus,#assetEndpoint:focus,#assetPrompt:focus{border-color:#7b3fe4;box-shadow:0 0 0 3px #d3b8ff55}
+.asset-view-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:none;padding:3px;border:2px solid var(--ink);border-radius:13px;background:#fff}
+.asset-view-switch button{padding:7px 4px;border:0;border-radius:9px;color:#7e6d92;font-size:10px;box-shadow:none}
+.asset-view-switch button.on{background:var(--mint);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.asset-claw-console{min-width:0;padding:7px;background:#fff;border:2px solid var(--ink);border-radius:17px;box-shadow:0 4px 0 var(--ink);overflow:hidden}
+.asset-claw-console .asset-note{padding:5px 3px 0;font-size:9px;line-height:1.45}
+#assetClawStatus{color:var(--ink);font-weight:700}
+#assetPoolLabel{color:#7b3fe4}
 .asset-library{grid-template-columns:48px minmax(0,1fr);gap:8px}
 #assetCategories{gap:6px;top:0}
 #assetCategories button{flex-direction:column;justify-content:center;text-align:center;gap:3px;font-size:9px;line-height:1.15;white-space:normal;padding:7px 1px;background:transparent;color:#746183;border-radius:10px;min-height:46px;border:0;box-shadow:none}
@@ -87,25 +95,41 @@ nav button.on{background:var(--butter);border-color:var(--ink);box-shadow:0 3px 
 footer{left:calc(50% + 125px);bottom:22px;padding:9px 11px!important;gap:11px!important;border-radius:22px;z-index:5}
 .storyboard-label{display:flex;flex-direction:column;gap:2px;padding:0 5px;font-size:12px}
 .storyboard-label small{font-size:7px;letter-spacing:.1em;color:#9b7aad}
-#strip{gap:9px;max-width:28vw}
+#strip{gap:9px;max-width:25vw}
 #strip button{width:clamp(70px,7.6vw,118px);border:2px solid var(--ink);border-radius:11px;box-shadow:0 3px 0 var(--ink)}
 #strip button:hover{box-shadow:0 3px 0 var(--ink),0 0 0 3px var(--pink)}
 #strip b{background:var(--butter);color:var(--ink);font-size:9px;border:1.5px solid var(--ink);border-radius:6px}
 #snap{background:var(--pink);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);width:56px;height:56px;padding:0;border-radius:50%}
 #snap span{display:block;width:22px;height:22px;border:3px solid var(--ink);border-radius:50%;background:var(--cream)}
 #snap:hover{background:#ffb5d5}
+.capture-pod-button{width:39px;height:39px;padding:8px;border:2px solid var(--ink);border-radius:13px;background:var(--lilac);box-shadow:0 3px 0 var(--ink);flex:none}
+.capture-pod-button:hover{background:var(--sky)}
 #play{background:var(--mint);color:var(--ink);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink);padding:11px 14px;border-radius:14px;font-size:11px}
 .create-tools .voice-toggle{background:var(--pink);color:var(--ink);border:2.5px solid var(--ink);box-shadow:0 4px 0 var(--ink);width:47px;height:47px;border-radius:16px}
 .create-tools .create-video{background:var(--butter);color:var(--ink);border:2.5px solid var(--ink);box-shadow:0 4px 0 var(--ink);padding:13px 17px;border-radius:16px}
 .create-tools .create-video:hover{background:var(--pink);color:var(--ink)}
 dialog{background:var(--cream);color:var(--ink);border:3px solid var(--ink);box-shadow:0 7px 0 var(--ink)}
 dialog button{background:#fff;border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.capsule-dialog{width:min(680px,calc(100% - 32px));max-height:94vh;padding:24px;border-radius:28px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--lilac) transparent}
+.capsule-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px;text-align:left}
+.capsule-dialog-head span{font-size:9px;letter-spacing:.15em;color:#7b3fe4}
+.capsule-dialog-head h2{margin:4px 0 0;font-size:27px;line-height:1.1}
+.capsule-dialog-head p{margin:7px 0 0;color:#766695;font-size:12px;font-weight:500}
+.capsule-dialog-head>button{padding:6px 11px;border-radius:999px;flex:none}
+.capsule-dialog capsule-star-pull,.capsule-dialog capsule-toggle{width:100%;--capsule-radius:18px}
+.capsule-dialog-note{margin:10px 0 0;color:#7b6b8e;font-size:11px;line-height:1.5;font-weight:500}
+.capsule-dialog-status{min-height:20px;margin:8px 0 0;color:#176b50;font-size:12px}
+.capsule-dialog-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+.capsule-dialog-actions button{padding:9px 14px;border-radius:999px;font-size:11px}
+.capsule-view-dialog{width:min(610px,calc(100% - 32px))}
 #film svg{border:2px solid var(--ink);border-radius:17px}
 #ops{color:#765e8f}
+@media(min-width:851px){body.assets-claw #assetDrawer{width:clamp(320px,29vw,430px)}}
 @media(min-width:1600px){#stage{inset:176px 80px 150px 390px}#stage.lens{inset:176px 12% 150px 390px}#sceneHeading,#hint{left:390px}#assetDrawer{width:330px;padding:16px}.asset-library{grid-template-columns:52px minmax(0,1fr)}.asset-name{font-size:12px}#viewControls{right:80px}}
 @media(max-width:1200px){header{left:16px;top:16px}.brand-badge{display:none}nav{left:52%;top:16px}nav button{min-width:66px;padding:7px 9px}.scene-symbol{width:28px;height:28px}#monitor{right:16px;top:16px;width:166px}#assetDrawer{left:16px;top:105px;bottom:92px;width:240px;padding:11px}#assetLauncher{left:16px;top:105px}#sceneHeading{left:272px;top:110px}#sceneHeading .eyebrow{display:none}#sceneHeading strong{font-size:20px}#viewControls{top:105px;right:18px}#stage{inset:160px 18px 142px 272px}#stage.lens{inset:160px 24px 142px 272px}#hint{left:272px;right:18px;bottom:116px}.asset-library{grid-template-columns:42px minmax(0,1fr);gap:6px}#models{gap:6px}footer{left:54%;gap:8px!important}#strip{max-width:23vw}.storyboard-label{display:none}.create-tools{right:16px;bottom:110px}.hardware-status{left:16px;bottom:20px}}
 @media(max-width:850px){body.assets-open .create-tools{opacity:0;pointer-events:none}header{top:10px;left:10px;font-size:16px;padding:7px 10px!important;border-radius:17px}header i{width:28px;height:28px}header i::before{font-size:14px}.brand-name small,.brand-badge{display:none}nav{top:68px;left:10px;right:10px;transform:none;padding:5px;gap:3px;border-radius:18px;justify-content:space-between}nav button{flex:1;min-width:0;flex-direction:column;gap:3px;font-size:9px;padding:5px 4px 6px}nav .ic{display:block}.scene-symbol{width:26px;height:24px;border-radius:8px}.scene-symbol .ic{width:16px;height:16px}#sceneHeading{display:none}#viewControls{top:133px;left:100px;right:10px;transform:none;max-width:none;overflow-x:auto;justify-content:center;padding:3px}#viewControls button{padding:6px 8px;font-size:10px}#viewControls .view-adjust button{padding:6px}#assetLauncher{left:10px;top:133px;bottom:auto;padding:3px!important;z-index:21}#assetLauncher button{display:flex;gap:5px;padding:8px;font-size:10px}#assetLauncher button .ic{width:19px;height:19px}#assetDrawer{left:10px;right:10px;top:183px;bottom:137px;width:auto;max-width:calc(100vw - 20px);max-height:none;padding:13px;gap:9px;z-index:20;border-radius:21px}.asset-library{grid-template-columns:55px minmax(0,1fr);gap:7px}#models{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#assetTabs button{font-size:10px}#assetCategories button{font-size:9px}#assetDropzone{height:360px!important}#stage,#stage.lens{inset:183px 12px 153px 12px;border-radius:24px}#stage svg,#stage.lens svg{border-radius:19px}#hint{display:none}#monitor{top:193px;right:22px;width:128px;padding:5px;border-radius:15px;z-index:4}#monitor .camera-placeholder span{display:none}#monitor .camera-placeholder .ic{display:none}#monitor .camera-label strong{font-size:8px}#monitor .camera-label{padding:1px}#monitor .camera-placeholder button{font-size:9px;padding:5px 7px}.hardware-status{left:12px;bottom:94px;padding:8px 10px;font-size:9px}.create-tools{bottom:91px;right:12px}.create-tools .create-video{font-size:10px;padding:10px 11px}.create-tools .voice-toggle{width:41px;height:41px}footer{left:10px;right:10px;bottom:10px;transform:none;padding:8px!important;gap:8px!important;justify-content:center}#strip{max-width:none;flex:1;gap:7px}#strip button{width:70px}#snap{width:47px;height:47px;flex:none}#snap span{width:18px;height:18px}#play{padding:9px 10px;font-size:10px}#play .ic{width:15px;height:15px}}
+@media(max-width:850px){#assetClaw{height:320px!important}.capture-pod-button{width:34px;height:34px;padding:7px}.capsule-dialog{width:calc(100% - 18px);padding:16px;border-radius:23px}.capsule-dialog-head h2{font-size:23px}#captureStar{height:410px!important}#viewToggle{height:340px!important}}
 @media(max-width:480px){#monitor{width:112px;right:18px}#stage,#stage.lens{inset:183px 10px 158px}.create-tools .create-video{font-size:9px}.hardware-status{font-size:8px}#strip button{width:62px}#play{font-size:9px}.asset-heading{font-size:16px}}
-@media(max-width:850px) and (max-height:700px){#assetDrawer{top:130px;bottom:91px;padding:10px;gap:7px}.asset-heading small{display:none}#assetTabs button{padding:6px 2px}#assetContext{padding:5px 8px;line-height:1.35}#assetDropzone{height:190px!important}}
+@media(max-width:850px) and (max-height:700px){#assetDrawer{top:130px;bottom:91px;padding:10px;gap:7px}.asset-heading small{display:none}#assetTabs button{padding:6px 2px}#assetContext{padding:5px 8px;line-height:1.35}#assetDropzone{height:190px!important}#assetClaw{height:250px!important}}
 @media(max-height:720px) and (min-width:851px){#stage,#stage.lens{top:150px;bottom:122px}#sceneHeading{top:102px}#viewControls{top:98px}#assetDrawer{top:98px;bottom:79px}#assetLauncher{top:98px}#hint{bottom:98px}footer{bottom:15px}.create-tools{bottom:92px}.hardware-status{bottom:15px}}
 @media(prefers-reduced-motion:reduce){button,.g{transition:none!important}.asset-thumb svg{transition:none!important}}

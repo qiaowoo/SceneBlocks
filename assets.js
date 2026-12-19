@@ -3,7 +3,7 @@
   const q=id=>document.getElementById(id), drawer=q('assetDrawer'), launcher=q('openAssets'), tabs=q('assetTabs'), content=q('assetContent');
   const categories=['全部','交通工具','动物','人物','自然植物','建筑','其他道具'];
   const tabList=['内置素材','我的素材','AI 创作'];
-  let tab=0, category='全部', query='', physicalMode=false, pendingModel=null, files=[], busy=false;
+  let tab=0, category='全部', query='', assetView='claw', physicalMode=false, pendingModel=null, files=[], busy=false;
   const fileUrls=[];
   const context=q('assetContext');
   function setOpen(open){
@@ -19,7 +19,8 @@
   function currentName(){return chosen()?MODELS[chosen()][0]:null}
   function updateContext(){
     const name=currentName();
-    context.replaceChildren(document.createTextNode(physicalMode?(pendingModel?'等待积木追踪器识别晃动事件':'选择模型后，晃动积木完成绑定'):(name?'已选中 '+name+' · 点击素材替换':'未选中物体 · 点击素材新增')));
+    const action=tab===0&&assetView==='claw'?(name?'已选中 '+name+' · 抓胶囊随机替换':'未选中物体 · 抓胶囊随机新增'):(name?'已选中 '+name+' · 点击素材替换':'未选中物体 · 点击素材新增');
+    context.replaceChildren(document.createTextNode(physicalMode?(pendingModel?'等待积木追踪器识别晃动事件':'选择模型后，晃动积木完成绑定'):action));
     const mode=document.createElement('button');mode.textContent=physicalMode?'取消绑定':'晃动积木绑定';mode.type='button';
     mode.onclick=()=>{physicalMode=!physicalMode;pendingModel=null;updateContext()};
     context.append(mode);
@@ -50,9 +51,12 @@
   });
   const palette={rocket:'moon',astronaut:'moon',satellite:'moon',rover:'moon',planet:'moon',car:'sea',sub:'sea',dino:'forest'};
   function thumbnail(m,t=0){return svg(320,250,MODELS[m][1](160,223,.85,t),palette[m]||'moon')}
+  function filteredModels(){
+    const term=query.trim().toLowerCase();
+    return Object.entries(MODELS).filter(([id,m])=>(category==='全部'||m[3]===category)&&(!term||(id+' '+m[0]+' '+m[3]).toLowerCase().includes(term)));
+  }
   function makeGrid(){
-    const grid=q('models'), term=query.trim().toLowerCase();
-    const entries=Object.entries(MODELS).filter(([id,m])=>(category==='全部'||m[3]===category)&&(!term||(id+' '+m[0]+' '+m[3]).toLowerCase().includes(term)));
+    const grid=q('models'), entries=filteredModels();
     grid.replaceChildren();
     if(!entries.length){const p=document.createElement('p');p.className='asset-empty';p.textContent='暂时没有匹配的素材';grid.append(p);return}
     entries.forEach(([id,m])=>{
@@ -68,12 +72,29 @@
     });
     updateContext();
   }
+  function updateAssetPoolLabel(){
+    const label=q('assetPoolLabel');if(label)label.textContent=filteredModels().length+' 个匹配素材'
+  }
+  function renderClaw(){
+    const host=q('assetBuiltins');
+    host.innerHTML='<div class="asset-claw-console"><capsule-claw id="assetClaw" height="360" grid borderless title="抓取胶囊随机选择素材"></capsule-claw><p id="assetPoolLabel" class="asset-note"></p><p class="asset-note">胶囊图案用于开启动画；抓取结果会从当前筛选的 SceneBlocks 素材中随机抽取。</p><p id="assetClawStatus" class="asset-note" role="status">选择一个胶囊，抓到后自动应用素材。</p></div>';
+    updateAssetPoolLabel();
+    q('assetClaw').addEventListener('select',e=>{
+      const entries=filteredModels();if(!entries.length){q('assetClawStatus').textContent='当前筛选没有素材，请调整搜索或分类。';return}
+      const seed=[...String(e.detail.id||'')].reduce((n,c)=>n+c.charCodeAt(0),Number(e.detail.slot)||0);
+      const model=entries[seed%entries.length][0];applyModel(model);
+      q('assetClawStatus').textContent=(physicalMode?'已选择 ':'已应用 ')+MODELS[model][0]+(physicalMode?'，晃动积木完成绑定。':'。');
+    });
+  }
   function renderBuiltins(){
-    content.innerHTML='<input id="assetSearch" type="search" aria-label="搜索模型" placeholder="搜索模型…"><div class="asset-library"><div id="assetCategories"></div><div id="models"></div></div>';
-    const search=q('assetSearch');search.value=query;search.oninput=()=>{query=search.value;makeGrid()};
+    content.innerHTML='<div class="asset-view-switch" aria-label="素材选择模式"><button id="assetClawMode" type="button">3D 抓取</button><button id="assetListMode" type="button">精确列表</button></div><input id="assetSearch" type="search" aria-label="搜索模型" placeholder="搜索模型…"><div class="asset-library"><div id="assetCategories"></div><div id="assetBuiltins"></div></div>';
+    q('assetClawMode').classList.toggle('on',assetView==='claw');q('assetListMode').classList.toggle('on',assetView==='list');
+    q('assetClawMode').setAttribute('aria-pressed',String(assetView==='claw'));q('assetListMode').setAttribute('aria-pressed',String(assetView==='list'));
+    q('assetClawMode').onclick=()=>{assetView='claw';renderBuiltins()};q('assetListMode').onclick=()=>{assetView='list';renderBuiltins()};
+    const search=q('assetSearch');search.value=query;search.oninput=()=>{query=search.value;if(assetView==='list')makeGrid();else updateAssetPoolLabel()};
     const filters=q('assetCategories');
-    categories.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<span class="category-icon">'+ic(['cube','rocket','dino','cube','leaf','cube','moon'][i])+'</span><span>'+c+'</span>';b.classList.toggle('on',c===category);b.onclick=()=>{category=c;filters.querySelectorAll('button').forEach(el=>el.classList.toggle('on',el===b));makeGrid()};filters.append(b)});
-    makeGrid();
+    categories.forEach((c,i)=>{const b=document.createElement('button');b.innerHTML='<span class="category-icon">'+ic(['cube','rocket','dino','cube','leaf','cube','moon'][i])+'</span><span>'+c+'</span>';b.classList.toggle('on',c===category);b.onclick=()=>{category=c;filters.querySelectorAll('button').forEach(el=>el.classList.toggle('on',el===b));if(assetView==='list')makeGrid();else updateAssetPoolLabel()};filters.append(b)});
+    if(assetView==='claw')renderClaw();else{q('assetBuiltins').innerHTML='<div id="models"></div>';makeGrid()}
   }
   function importFile(file){
     if(!file||!/\.(glb|gltf)$/i.test(file.name))return false;
@@ -123,6 +144,7 @@
     };
   }
   function render(){
+    document.body.classList.toggle('assets-claw',tab===0&&assetView==='claw');
     tabs.replaceChildren();
     tabList.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(i===tab));b.classList.toggle('on',i===tab);b.onclick=()=>{tab=i;render()};tabs.append(b)});
     if(tab===0)renderBuiltins();else if(tab===1)renderFiles();else renderAI();
