@@ -16,7 +16,7 @@
 
 - `branding/` 的品牌图、场景缩略图与部分界面插画由团队现场制作或使用 AI 图像工具辅助生成。
 - `assets/models/` 与 `live/blender/` 收录队伍现场使用的角色模型、实体道具 STL、Blender 场景和贴图及标记坐标。外部素材的权利仍归对应权利人，具体素材来源需由队伍根据原始文件和制作记录核对。
-- `cover.jpg`、`deck.pdf` 使用场内设计稿。
+- `cover.jpg` 使用项目 logo `branding/gulubai-logo.png`。`deck.pdf` 使用场内设计稿。
 - 现场使用 Blender、OpenCV、Python HTTP 服务及浏览器标准能力。Tripo、Seedance、OSS 等外部服务由部署方按需配置账户和使用权限。
 
 ## 开发记录与硬件
