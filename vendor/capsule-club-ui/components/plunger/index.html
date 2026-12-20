@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Spring Plunger Launcher · Capsule Club UI</title>
+<title>弹珠机</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{ --ink:#3d2470; --cream:#fff8ee; --butter:#ffe27a; --pink:#ff9bc8; --mint:#a8f0cf; --pop:cubic-bezier(.2,.9,.25,1.25); }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  html,body{margin:0;height:100%;background:#ffffff;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+  html,body{margin:0;height:100%;background:#ffffff;font-family:Fredoka,system-ui,"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);overflow:hidden}
   #gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
   #gl.dragging{cursor:grabbing}
   #gl.hover-toy{cursor:pointer}
@@ -43,24 +43,33 @@
     .chip{font-size:11px;padding:4px 10px}
     .hint{font-size:10.5px}
   }
+  /* In the studio's compact embed, reserve space for the original control dock. */
+  html.studio-grid body{display:flex;flex-direction:column}
+  html.studio-grid #gl{position:relative;inset:auto;flex:1 1 0;min-height:0;height:0;width:100%}
+  html.studio-grid .dock{position:relative;inset:auto;flex:none;gap:6px;padding:4px 4px 7px}
+  html.studio-grid .controls{gap:5px;padding:0 2px}
+  html.studio-grid .pill{max-width:100%;font-size:11px;padding:5px 9px}
+  html.studio-grid .chip{font-size:10px;padding:4px 7px}
+  html.studio-grid .hint{display:none}
+  .dock{display:none !important}
 </style>
 </head>
 <body>
-<canvas id="gl" role="slider" aria-label="Spring Plunger Launcher" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></canvas>
+<canvas id="gl" role="slider" aria-label="弹珠机发射器" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></canvas>
 
 <div class="dock">
   <button class="pill" id="statusPill" type="button" aria-live="polite">
     <span class="dot" id="dot"></span>
-    <span id="statusText">PULL BACK TO CHARGE · RELEASE TO LAUNCH ★</span>
+    <span id="statusText">拉动蓄力 · 松手发射 ★</span>
   </button>
   <div class="controls">
-    <button class="chip primary" id="holdBtn" type="button">◎ Hold to Charge</button>
-    <button class="chip" id="shot1Btn" type="button">Soft Shot</button>
-    <button class="chip" id="shot3Btn" type="button">Mid Shot</button>
-    <button class="chip" id="shot5Btn" type="button">Max Launch!</button>
-    <button class="chip on" id="soundBtn" type="button" aria-pressed="true">🔊 Sound</button>
+    <button class="chip primary" id="holdBtn" type="button">◎ 按住蓄力</button>
+    <button class="chip" id="shot1Btn" type="button">轻轻发射</button>
+    <button class="chip" id="shot3Btn" type="button">中力发射</button>
+    <button class="chip" id="shot5Btn" type="button">全力发射！</button>
+    <button class="chip on" id="soundBtn" type="button" aria-pressed="true">🔊 音效</button>
   </div>
-  <div class="hint" id="hintText">Drag the pink knob right to compress the spring · Release to rocket through the loop · Space to charge</div>
+  <div class="hint" id="hintText">向右拉动粉色手柄蓄力，松手发射（空格键也可蓄力）</div>
 </div>
 
 <script type="importmap">
@@ -73,9 +82,12 @@ import {
   makeSplitCapsule, styleSplitCapsule, makeHoverShadow, FxStage, nextPid,
   getStickersByTier, loadHoloSticker, watchCanvasActive, emitComponentEvent
 } from '../../engine/cc-engine.js';
+import { prizeName, prizeLine, tierLabel } from '../../engine/game-zh.js?v=1';
 import { PlungerSound } from './sound.js';
 
 const canvas = document.getElementById('gl');
+const studioGrid=new URLSearchParams(location.search).has('grid');
+if(studioGrid)document.documentElement.classList.add('studio-grid');
 const statusPill = document.getElementById('statusPill');
 const statusText = document.getElementById('statusText');
 const dot = document.getElementById('dot');
@@ -244,12 +256,13 @@ const tubeFrontMat = new THREE.ShaderMaterial({
 });
 
 function resize(){
-  const w = innerWidth, h = innerHeight;
+  const w = studioGrid ? Math.max(1,canvas.clientWidth) : innerWidth, h = studioGrid ? Math.max(1,canvas.clientHeight) : innerHeight;
   const dpr = Math.min(devicePixelRatio, isTouchDevice ? 1.5 : 2);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   const aspect = w / h;
   camera.aspect = aspect;
+  camera.zoom = studioGrid ? 1.2 : 1;
   // Tight, balanced framing for the launcher + straight-leg perfect-circle glass tube + mid-air pop reveal + pulled knob!
   const widthFactor = aspect < 0.72 ? 19.2 : 21.0;
   camera.position.z = Math.max(14.6, widthFactor / Math.max(0.46, aspect));
@@ -264,6 +277,7 @@ function resize(){
   ink.resize(w, h);
 }
 addEventListener('resize', resize); resize();
+if(studioGrid)new ResizeObserver(resize).observe(canvas);
 
 /* ---------------- Silky 180-Frame Desktop / 90-Frame Mobile Turntable Loader ---------------- */
 const TT_VERT = /* glsl */`out vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -938,44 +952,44 @@ function updateUI(){
     statusPill.classList.toggle('holo', tier === 5);
     statusPill.style.background = tier === 5 ? '' : '#ffffff';
     statusText.textContent = pct >= 92
-      ? `100% MAX POWER · ${T.tag} · RELEASE TO LAUNCH! ★`
-      : `CHARGING ${pct}% · ${T.tag} · RELEASE TO LAUNCH`;
-    hintText.textContent = pct < 18 ? 'Pull a little farther to clear the loop!' : 'Release to fire through the loop-the-loop!';
+      ? `100% 满力 · ${tierLabel(tier)} · 松手发射！★`
+      : `蓄力 ${pct}% · ${tierLabel(tier)} · 松手发射`;
+    hintText.textContent = pct < 18 ? '再拉一点，才能通过圆环！' : '松手，让弹珠飞过圆环！';
   } else if (phase === 'launching'){
     const LT = TIERS[launchTier];
     dot.classList.add('pulse');
     dot.style.background = LT.cap === 'holo' ? '#a6e4ff' : LT.cap;
     statusPill.classList.toggle('holo', LT.tagBg === 'holo');
     statusPill.style.background = LT.tagBg === 'holo' ? '' : LT.tagBg;
-    statusText.textContent = `LAUNCHING · ${LT.tag} THROUGH THE LOOP!`;
+    statusText.textContent = `正在发射 · ${tierLabel(launchTier)}`;
   } else if (phase === 'stalling'){
     dot.classList.remove('pulse');
     dot.style.background = '#ffe27a';
     statusPill.classList.remove('holo');
     statusPill.style.background = '#fff8ee';
-    statusText.textContent = `ALMOST! PULL PAST 20% TO CLEAR THE LOOP`;
+    statusText.textContent = `差一点！蓄力超过 20% 再试试`;
   } else if (phase === 'anticipate'){
     const LT = TIERS[prize.tier];
     dot.classList.add('pulse');
     dot.style.background = '#ffe27a';
     statusPill.classList.toggle('holo', prize.tier === 5);
     statusPill.style.background = prize.tier === 5 ? '' : LT.tagBg;
-    statusText.textContent = `POPPING ${LT.tag}…`;
+    statusText.textContent = `正在打开 ${tierLabel(prize.tier)}…`;
   } else if (prize.active){
     const PT = TIERS[prize.tier];
     dot.classList.remove('pulse');
     dot.style.background = PT.cap === 'holo' ? '#a6e4ff' : PT.cap;
     statusPill.classList.toggle('holo', PT.tagBg === 'holo');
     statusPill.style.background = PT.tagBg === 'holo' ? '' : PT.tagBg;
-    statusText.textContent = `${PT.tag} · ${prize.cfg?.name || 'REFRESHED!'} ★`;
-    hintText.textContent = 'Pull the pink knob again for a fresh launch · Tap toy to bounce!';
+    statusText.textContent = `${tierLabel(prize.tier)} · ${prizeName(prize.cfg?.slug)} ★`;
+    hintText.textContent = '再次拉动手柄发射，点击玩偶让它跳一跳！';
   } else {
     dot.classList.remove('pulse');
     dot.style.background = '#68c3ff';
     statusPill.classList.remove('holo');
     statusPill.style.background = '#ffffff';
-    statusText.textContent = `PULL BACK TO CHARGE · RELEASE TO LAUNCH ★`;
-    hintText.textContent = 'Drag the pink knob right to compress the spring · Release to rocket through the loop · Space to charge';
+    statusText.textContent = `拉动蓄力 · 松手发射 ★`;
+    hintText.textContent = '向右拉动粉色手柄蓄力，松手发射（空格键也可蓄力）';
   }
 }
 
@@ -1249,7 +1263,7 @@ shot5Btn.addEventListener('click', () => quickShot(1.00));
 function toggleSound(){
   PlungerSound.unlock();
   PlungerSound.setEnabled(!PlungerSound.enabled);
-  soundBtn.textContent = PlungerSound.enabled ? '🔊 Sound' : '🔇 Muted';
+  soundBtn.textContent = PlungerSound.enabled ? '🔊 音效' : '🔇 静音';
   soundBtn.classList.toggle('on', PlungerSound.enabled);
   soundBtn.setAttribute('aria-pressed', String(PlungerSound.enabled));
   if (PlungerSound.enabled) PlungerSound.tension(0.5);
@@ -1538,7 +1552,8 @@ window.__popInstant = (tier = 5) => {
 };
 window.__projectWorld = (wx, wy, wz = 0) => {
   const v = new THREE.Vector3(wx, wy, wz).project(camera);
-  return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight];
+  const r=canvas.getBoundingClientRect();
+  return [r.left+(v.x * 0.5 + 0.5) * r.width, r.top+(0.5 - v.y * 0.5) * r.height];
 };
 window.__getKnobScreen = () => {
   knobMesh.getWorldPosition(_wp);

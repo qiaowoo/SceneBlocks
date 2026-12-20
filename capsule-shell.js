@@ -23,12 +23,7 @@
   window.StudioFeedback = Object.freeze({
     success: element => pulse(element, 'success'),
     error: element => pulse(element, 'error'),
-    pending: element => pulse(element, 'pending'),
-    capture() {
-      pulse(q('stage'), 'success');
-      pulse(q('strip')?.lastElementChild, 'success');
-      if (q('capturePod')?.open) pulse(q('captureStatus'), 'success');
-    }
+    pending: element => pulse(element, 'pending')
   });
 
   document.addEventListener('click', event => {

@@ -22,8 +22,8 @@
 #models button.asset-card:hover{border-color:#2087ff;background:#e4efff;color:#146adc}
 #models button.asset-card.on{border-color:#2087ff;box-shadow:inset 0 0 0 1px #2087ff}
 .asset-thumb{display:block;aspect-ratio:1.15;background:radial-gradient(ellipse at 50% 30%,#fff,#e2e9f7);border-radius:11px;overflow:hidden}
-.asset-thumb svg{width:100%;height:100%;transition:transform .35s ease}
-.asset-card:hover .asset-thumb svg{transform:scale(1.06)}
+.asset-thumb svg,.asset-thumb img{width:100%;height:100%;object-fit:contain;transition:transform .35s ease;pointer-events:none}
+.asset-card:hover .asset-thumb svg,.asset-card:hover .asset-thumb img{transform:scale(1.06)}
 .asset-name{font-size:12px;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .asset-empty,.asset-note{font-size:12px;color:#69788f;line-height:1.55;margin:0}
 .asset-empty{grid-column:1/-1;text-align:center;padding:24px 0}

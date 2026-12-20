@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Star Pull</title>
+<title>扭蛋机</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
     --pop:cubic-bezier(.2,.9,.25,1.25); --out:cubic-bezier(.2,.8,.2,1);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:#ffffff;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+  html,body{margin:0;height:100%;background:#ffffff;font-family:Fredoka,system-ui,"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);overflow:hidden}
 
   /* ---------- pure-white hovering gacha stage ---------- */
   .app{position:fixed;inset:0;display:grid;place-items:center;padding:18px 16px 64px;background:#ffffff;will-change:transform,filter;
@@ -58,7 +58,8 @@
   .hint.show{opacity:.85}
 
   /* Compact Bento Grid tile mode (?grid=1) */
-  html.grid-mode .app{padding:6px 6px 40px}
+  .coll-dock{display:none !important}
+  html.grid-mode .app{padding:6px}
   html.grid-mode .stage-wrap{width:100%;height:100%;justify-content:center}
   html.grid-mode .mstage{width:100%;height:100%}
   html.grid-mode .mcanvas{height:100%;min-height:0}
@@ -72,29 +73,29 @@
 </head>
 <body>
 <main class="app" id="app">
-  <section class="stage-wrap" aria-label="Star Pull Gacha Machine">
+  <section class="stage-wrap" aria-label="扭蛋机">
     <div class="mstage">
       <canvas id="mc" class="mcanvas" aria-hidden="true"></canvas>
     </div>
-    <p class="sr" id="sub">Loading toys…</p>
-    <div class="stars sr locked" id="stars" role="group" aria-label="How'd we do? Rate your order"></div>
+    <p class="sr" id="sub">正在准备玩偶…</p>
+    <div class="stars sr locked" id="stars" role="group" aria-label="选择星级扭蛋"></div>
   </section>
   <div class="coll-dock">
-    <div class="coll-pill" id="collPill" aria-live="polite">0 / 50 collected</div>
+    <div class="coll-pill" id="collPill" aria-live="polite">已收集 0 / 50</div>
   </div>
 </main>
 <div id="dim"></div>
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="flash"></div>
-<div class="hint" id="hint">drag to spin</div>
+<div class="hint" id="hint">拖动旋转玩偶</div>
 <section class="result" id="result" aria-live="polite">
   <div class="tag-row">
-    <span class="tag" id="rTag">3★ RARE</span>
-    <span class="new-badge" id="rNew">NEW!</span>
+    <span class="tag" id="rTag">3★ 稀有</span>
+    <span class="new-badge" id="rNew">新玩偶</span>
   </div>
-  <h2 id="rName">Tiny Knight Sword</h2>
+  <h2 id="rName">小小骑士剑</h2>
   <p id="rLine">…</p>
-  <button class="again" id="again">Pull again</button>
+  <button class="again" id="again">再抽一次</button>
 </section>
 
 <script type="importmap">
@@ -105,6 +106,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { STICKER_CATALOG, loadHoloSticker, emitComponentEvent, holoTime as stickerHoloTime } from '../../engine/cc-engine.js';
+import { prizeName, prizeLine, tierLabel } from '../../engine/game-zh.js?v=1';
 
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const IS_GRID = new URLSearchParams(location.search).get('grid') === '1';
@@ -130,7 +132,7 @@ const TIERS = [null,
 const starsEl = $('stars');
 for (let i = 1; i <= 5; i++) {
   const b = document.createElement('button');
-  b.className = 'star'; b.dataset.n = i; b.setAttribute('aria-label', `Rate ${i} star${i>1?'s':''}`);
+  b.className = 'star'; b.dataset.n = i; b.setAttribute('aria-label', `抽取 ${i} 星扭蛋`);
   b.addEventListener('mouseenter', () => !busy && paint(i));
   b.addEventListener('mouseleave', () => !busy && paint(0));
   b.addEventListener('click', () => pull(i, b));
@@ -1576,6 +1578,7 @@ function mResize(){
   mRenderer.setPixelRatio(dpr);
   mRenderer.setSize(w, h, false);
   mCam.aspect = w / h;
+  mCam.zoom = IS_GRID ? 0.9 : 1;
   mCam.updateProjectionMatrix();
   machineInk.resize(w, h);
   if (domeMat) domeMat.uniforms.uRimPx.value = 2.85 * dpr;
@@ -1774,9 +1777,9 @@ labelTex.colorSpace = THREE.SRGBColorSpace;
 labelTex.anisotropy = Math.min(4, mRenderer.capabilities.getMaxAnisotropy());
 function drawLabel(){
   const x = labelCanvas.getContext('2d'); x.clearRect(0,0,1024,192);
-  x.fillStyle = INK; x.font = '700 112px Fredoka, sans-serif';
+  x.fillStyle = INK; x.font = "700 112px 'Microsoft YaHei', 'PingFang SC', sans-serif";
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText("How'd we do?", 512, 102); labelTex.needsUpdate = true;
+  x.fillText('选星星，抽扭蛋！', 512, 102); labelTex.needsUpdate = true;
 }
 drawLabel(); document.fonts?.ready.then(drawLabel);
 const label = new THREE.Mesh(
@@ -2856,8 +2859,8 @@ function updateCollPill(bump = false){
   const el = $('collPill');
   const total = availableIds.size || CATALOG.length;
   el.textContent = (collected.size >= total && total > 0)
-    ? `${collected.size} / ${total} ★ FULL SET!`
-    : `${collected.size} / ${total} collected`;
+    ? `${collected.size} / ${total} ★ 集齐啦！`
+    : `已收集 ${collected.size} / ${total}`;
   if (bump){
     el.classList.remove('bump');
     void el.offsetWidth;
@@ -2995,7 +2998,7 @@ function speedIn(n, a, ms = 320){
 }
 function applyTag(T){
   const el = $('rTag');
-  el.textContent = T.tag;
+  el.textContent = tierLabel(Number(T.tag[0]));
   if (T.tagBg === 'holo'){ el.classList.add('holo'); el.style.background = ''; }
   else { el.classList.remove('holo'); el.style.background = T.tagBg; }
 }
@@ -3345,7 +3348,7 @@ async function reveal(toy, p){
   updateCollPill(false);
   applyTag(T);
   $('rNew').classList.toggle('show', isNew);
-  $('rName').textContent = toy.name; $('rLine').textContent = toy.line;
+  $('rName').textContent = prizeName(toy.id); $('rLine').textContent = prizeLine(toy.id);
   result.classList.add('show'); canvas.classList.add('live');
   emitComponentEvent('star-pull', 'pull', {
     stars: n, id: toy.id, name: toy.name, tier: toy.tier, line: toy.line,
@@ -3371,7 +3374,7 @@ $('again').addEventListener('click', async () => {
   busy = false;
 });
 
-/* drag to spin & tilt holographic sticker in 3D */
+/* 拖动旋转玩偶 & tilt holographic sticker in 3D */
 let lastY = 0;
 canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; idleSpin = false; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => {
@@ -3563,7 +3566,7 @@ probeAvailableToys().then(async () => {
   if (firstTT) await ensureToyLoaded(firstTT);
   if (!window.__norender) warmupMainGpu();
   updateCollPill(false);
-  $('sub').textContent = `Tap a star to pull from its rarity pool (${availableIds.size} toys)`;
+  $('sub').textContent = `点击星星抽取扭蛋（共 ${availableIds.size} 个玩偶）`;
   starsEl.classList.remove('locked');
   window.__ready = availableIds.size;
 });
@@ -3615,7 +3618,7 @@ window.__showToy = async (id, rotY = -0.18) => {
   p.visible = true; p.scale.setScalar(1); p.position.set(0, PRIZE_Y, 0); p.rotation.set(0, rotY, 0);
   applyTag(T);
   $('rNew').classList.remove('show');
-  $('rName').textContent = toy.name; $('rLine').textContent = toy.line;
+  $('rName').textContent = prizeName(toy.id); $('rLine').textContent = prizeLine(toy.id);
   result.classList.add('show');
 };
 window.__showPrize = (n, rotY = -0.18) => {

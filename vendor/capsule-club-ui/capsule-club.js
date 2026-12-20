@@ -140,6 +140,7 @@ export class CapsuleElement extends HTMLElement {
     const url = new URL(`components/${meta.slug}/index.html`, base);
     if (this.hasAttribute('grid')) url.searchParams.set('grid', '1');
     if (meta.slug === 'toggle') url.searchParams.set('v', 'gulubai-3');
+    if (['claw','plunger','star-pull'].includes(meta.slug)) url.searchParams.set('v', 'studio-zh-3');
     if (bust) url.searchParams.set('r', String(Date.now()));
     return url.href;
   }

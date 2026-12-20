@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Capsule Club · Claw Select (3D Dropdown Picker)</title>
+<title>抓娃娃机</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -22,7 +22,7 @@
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{
     margin:0; height:100%; background:#ffffff;
-    font-family:Fredoka,system-ui,-apple-system,sans-serif; color:var(--ink);
+    font-family:Fredoka,system-ui,"Microsoft YaHei","PingFang SC",-apple-system,sans-serif; color:var(--ink);
     overflow:hidden; user-select:none; -webkit-user-select:none;
   }
   #stage{
@@ -30,7 +30,7 @@
     cursor:default; touch-action:none;
   }
 
-  /* Top Floating 3D Dropdown Trigger Pill ("Choose Mascot ▾ ★") matching Concept A! */
+  /* Top Floating 3D Dropdown Trigger Pill ("选择玩偶 ▾ ★") matching Concept A! */
   .trigger-wrap{
     position:fixed; left:50%; top:max(22px, env(safe-area-inset-top));
     transform:translateX(-50%);
@@ -162,28 +162,29 @@
     .hint{ font-size:10.5px; }
   }
   body.in-frame .trigger-wrap:not(.closed){ top:20px; }
+  .trigger-wrap, .hud{ display:none !important; }
 </style>
 </head>
 <body>
-<canvas id="stage" role="listbox" aria-label="Claw Select Mascot Picker" tabindex="0"></canvas>
+<canvas id="stage" role="listbox" aria-label="抓娃娃机" tabindex="0"></canvas>
 
 <div class="trigger-wrap" id="triggerWrap">
-  <button class="trigger-btn" id="triggerBtn" role="combobox" aria-haspopup="listbox" aria-expanded="true" aria-label="Choose Mascot dropdown">
+  <button class="trigger-btn" id="triggerBtn" role="combobox" aria-haspopup="listbox" aria-expanded="true" aria-label="选择玩偶">
     <span class="trig-dot" id="trigDot"></span>
     <span class="trig-label">
-      <span id="trigTitle">Choose Mascot</span>
+      <span id="trigTitle">选择玩偶</span>
       <span class="trig-tag" id="trigTag"></span>
     </span>
     <span class="trig-caret" aria-hidden="true">▾</span>
     <span class="trig-star" aria-hidden="true">★</span>
   </button>
-  <div class="closed-hint">Click to open the 3D Claw Picker</div>
+  <div class="closed-hint">点击打开抓娃娃机</div>
 </div>
 
 <div class="hud" id="hud">
   <div class="pill" id="statusPill" role="status" aria-live="polite">
     <span class="pill-dot" id="pillDot"></span>
-    <span id="statusText">HOVER TO AIM CLAW · CLICK CAPSULE TO PICK ★</span>
+    <span id="statusText">移动鼠标瞄准 · 点击胶囊抓取 ★</span>
   </div>
   <div class="controls" id="slotBtns">
     <button class="btn" data-slot="0"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
@@ -191,10 +192,10 @@
     <button class="btn" data-slot="2"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
     <button class="btn" data-slot="3"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
     <button class="btn" data-slot="4"><span class="btn-swatch"></span><span class="btn-lbl"></span></button>
-    <button class="btn" id="shuffleBtn" type="button" title="Restock 5 random balls">↻ Shuffle</button>
-    <button class="btn sound-on" id="soundBtn" aria-pressed="true">🔊 Sound</button>
+    <button class="btn" id="shuffleBtn" type="button" title="换一批胶囊">↻ 换一批</button>
+    <button class="btn sound-on" id="soundBtn" aria-pressed="true">🔊 音效</button>
   </div>
-  <div class="hint" id="hintText">Hover glides the 2-axis gantry · Click any capsule to drop &amp; grab · Arrows / Enter / Esc supported</div>
+  <div class="hint" id="hintText">移动鼠标瞄准，点击胶囊抓取（支持方向键、回车和 Esc）</div>
 </div>
 
 <script type="module">
@@ -204,6 +205,7 @@ import {
   makeHoverShadow, makeSplitCapsule, styleSplitCapsule, STICKER_CATALOG, loadHoloSticker, watchCanvasActive,
   emitComponentEvent,
 } from '../../engine/cc-engine.js';
+import { prizeName, prizeLine, tierLabel } from '../../engine/game-zh.js?v=1';
 import { ClawSound } from './sound.js';
 
 if (window.self !== window.top) document.body.classList.add('in-frame');
@@ -325,6 +327,7 @@ function resize(){
   renderer.setSize(w, h, false);
   const aspect = w / h;
   camera.aspect = aspect;
+  camera.zoom = new URLSearchParams(location.search).has('grid') ? 1.08 : 1;
   // Balanced elevated 3/4 isometric-toy camera framing cleanly between top trigger pill & bottom HUD (generous whitespace!)
   const zDist = Math.max(16.8, (aspect < 0.72 ? 19.6 : 17.5) / Math.max(0.55, Math.min(1.18, aspect)));
   camera.position.set(0, zDist * 0.34, zDist);
@@ -400,7 +403,7 @@ function pickFiveRandomStickers(){
     tier: s.tier,
     slug: s.id,
     name: s.name,
-    short: shortName(s.name),
+    short: prizeName(s.id, shortName(s.name)),
     color: TIER_SWATCH[s.tier] || '#68c3ff',
     x: SLOT_COORDS[idx].x,
     z: SLOT_COORDS[idx].z,
@@ -805,14 +808,14 @@ function updateTriggerUI({ bump = false } = {}){
   if (selectedSlot >= 0){
     const opt = OPTIONS[selectedSlot];
     const T = TIERS[opt.tier];
-    trigTitle.textContent = opt.name;
-    trigTag.textContent = T.tag;
+    trigTitle.textContent = prizeName(opt.slug);
+    trigTag.textContent = tierLabel(opt.tier);
     trigTag.style.background = opt.color === 'holo' ? '#fff8ee' : T.tagBg;
     trigDot.classList.toggle('holo-dot', opt.color === 'holo');
     if (opt.color !== 'holo') trigDot.style.background = opt.color;
     triggerBtn.classList.toggle('holo', opt.tier === 5);
   } else {
-    trigTitle.textContent = 'Choose Mascot';
+    trigTitle.textContent = '选择玩偶';
     trigTag.textContent = '';
     trigDot.classList.remove('holo-dot');
     trigDot.style.background = '#ffe27a';
@@ -835,9 +838,9 @@ function updateStatusUI(){
     pillDot.style.background = opt.color === 'holo' ? '#a6e4ff' : opt.color;
     statusPill.classList.toggle('holo', opt.tier === 5);
     statusPill.style.background = opt.tier === 5 ? '' : T.tagBg;
-    const verb = phase === 'dropping' ? 'DROPPING CLAW' : phase === 'grabbing' ? 'GRIPPING' : phase === 'lifting' ? 'HOISTING' : 'AIMING';
-    statusText.textContent = `${verb} · ${opt.tier}★ ${opt.name.toUpperCase()}…`;
-    hintText.textContent = '2-axis gantry locks on, grabs, and hoists your mascot!';
+    const verb = phase === 'dropping' ? '抓爪下降' : phase === 'grabbing' ? '正在抓取' : phase === 'lifting' ? '正在提起' : '正在瞄准';
+    statusText.textContent = `${verb} · ${opt.tier}★ ${prizeName(opt.slug)}…`;
+    hintText.textContent = '抓爪正在抓取玩偶！';
   } else if (prize.active && selectedSlot >= 0){
     const opt = OPTIONS[selectedSlot];
     const T = TIERS[opt.tier];
@@ -845,8 +848,8 @@ function updateStatusUI(){
     pillDot.style.background = opt.color === 'holo' ? '#a6e4ff' : opt.color;
     statusPill.classList.toggle('holo', opt.tier === 5);
     statusPill.style.background = opt.tier === 5 ? '' : T.tagBg;
-    statusText.textContent = `SELECTED · ${opt.tier}★ ${opt.name.toUpperCase()} ★`;
-    hintText.textContent = 'Tap mascot to bounce · Click another capsule to switch · Click top pill to close';
+    statusText.textContent = `抓到啦！· ${opt.tier}★ ${prizeName(opt.slug)} ★`;
+    hintText.textContent = '点击玩偶让它跳一跳，或抓取其他胶囊';
   } else if (hoveredSlot >= 0){
     const opt = OPTIONS[hoveredSlot];
     const T = TIERS[opt.tier];
@@ -854,15 +857,15 @@ function updateStatusUI(){
     pillDot.style.background = opt.color === 'holo' ? '#a6e4ff' : opt.color;
     statusPill.classList.toggle('holo', opt.tier === 5);
     statusPill.style.background = opt.tier === 5 ? '' : '#ffffff';
-    statusText.textContent = `AIMING · ${opt.tier}★ ${opt.name.toUpperCase()} — CLICK TO GRAB!`;
-    hintText.textContent = 'Hover glides the 2-axis gantry · Click any capsule to drop & grab';
+    statusText.textContent = `瞄准 · ${opt.tier}★ ${prizeName(opt.slug)} — 点击抓取`;
+    hintText.textContent = '移动鼠标瞄准，点击胶囊抓取';
   } else {
     pillDot.classList.remove('pulse');
     pillDot.style.background = '#68c3ff';
     statusPill.classList.remove('holo');
     statusPill.style.background = '#ffffff';
-    statusText.textContent = 'HOVER TO AIM CLAW · CLICK CAPSULE TO PICK ★';
-    hintText.textContent = 'Hover glides the 2-axis gantry · Click any capsule to drop & grab · Arrows / Enter / Esc supported';
+    statusText.textContent = '移动鼠标瞄准 · 点击胶囊抓取 ★';
+    hintText.textContent = '移动鼠标瞄准，点击胶囊抓取（支持方向键、回车和 Esc）';
   }
 }
 
@@ -1098,7 +1101,7 @@ soundBtn.addEventListener('click', () => {
   soundBtn.classList.toggle('sound-on', next);
   soundBtn.classList.toggle('sound-off', !next);
   soundBtn.setAttribute('aria-pressed', String(next));
-  soundBtn.textContent = next ? '🔊 Sound' : '🔇 Muted';
+  soundBtn.textContent = next ? '🔊 音效' : '🔇 静音';
 });
 
 function shuffleClawTray(){
@@ -1132,7 +1135,6 @@ shuffleBtn.addEventListener('click', shuffleClawTray);
 
 addEventListener('keydown', e => {
   if (e.key === 'm' || e.key === 'M'){ soundBtn.click(); return; }
-  if (e.key === 'Escape' && dropdownOpen){ setDropdownOpen(false, { withAudio: true }); return; }
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown'){
     e.preventDefault();
     if (!dropdownOpen) setDropdownOpen(true, { withAudio: true });

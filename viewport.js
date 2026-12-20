@@ -1,14 +1,7 @@
 (() => {
   'use strict';
 
-  document.body.insertAdjacentHTML('beforeend', `
-    <div class="g" id="viewControls" aria-label="实体摄像头开关">
-      <capsule-toggle id="cameraToggle" width="210" height="88" grid borderless title="开启或关闭实体摄像头"></capsule-toggle>
-    </div>
-  `);
-
   const q = id => document.getElementById(id);
-  q('sceneCamera').append(q('viewControls'));
   const monitor = q('monitor');
   monitor.innerHTML = `
     <div class="camera-screen">
@@ -27,11 +20,12 @@
     <p class="camera-error" role="status" hidden></p>
   `;
 
+  monitor.append(q('sceneCamera'));
+
   const real = q('realCamera');
   const screen = monitor.querySelector('.camera-screen');
   const cameraState = monitor.querySelector('.camera-state');
   const error = monitor.querySelector('.camera-error');
-  const toggle = q('cameraToggle');
   let stream = null;
   let starting = false;
   let stopAfterStart = false;
@@ -40,7 +34,6 @@
     screen.classList.toggle('active', active);
     cameraState.classList.toggle('connected', active);
     q('stopRealCamera').classList.toggle('visible', active);
-    toggle.post?.({ type: 'cc:toggle', checked: active });
   }
 
   function stopCamera() {
@@ -96,9 +89,6 @@
 
   q('startRealCamera').addEventListener('click', startCamera);
   q('stopRealCamera').addEventListener('click', stopCamera);
-  toggle.addEventListener('change', event => {
-    if (event.detail.checked) startCamera();
-    else stopCamera();
-  });
   window.addEventListener('pagehide', stopCamera);
+  window.SceneCamera = { start: startCamera, stop: stopCamera, get active() { return !!stream || starting; } };
 })();

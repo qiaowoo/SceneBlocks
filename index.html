@@ -21,40 +21,38 @@ aside div{display:flex;flex-direction:column;gap:6px}aside button{padding:12px}a
 #models{display:flex;flex-direction:column;gap:6px}#models .cat{font-size:11px;color:#55607a;padding:6px 2px 0}#models button{padding:10px 12px;justify-content:flex-start}
 .live{width:8px;height:8px;border-radius:50%;background:#2ecf6b;box-shadow:0 0 0 4px #2ecf6b33;display:inline-block;margin-right:6px}
 footer{left:50%;bottom:28px;transform:translateX(-50%);padding:12px!important;gap:14px!important}
-#strip{display:flex;gap:10px;max-width:36vw;overflow:auto;scrollbar-width:none}
-#strip button{position:relative;padding:0;flex:none;width:clamp(80px,10vw,148px);border-radius:14px;overflow:hidden;box-shadow:0 3px 8px #30456920}
-#strip button:hover{box-shadow:0 0 0 2px #328aff}
-b{position:absolute;left:6px;top:6px;background:#fff;padding:1px 6px;border-radius:6px;font-size:11px}
-#snap{background:linear-gradient(#ff837a,#ff4856);border:4px solid white;box-shadow:0 0 0 2px #ff6464,0 6px 14px #ff485655;width:clamp(48px,4.6vw,68px);aspect-ratio:1;border-radius:50%;padding:0}
-#snap:hover{background:linear-gradient(#ff958d,#ff5a66)}
-#play{background:linear-gradient(#ffeb77,#ffca14);color:#20263a;border-radius:999px;white-space:nowrap;padding:14px 22px;box-shadow:0 4px 12px #ffb20044}
 #hint{position:fixed;bottom:calc(19% + 6px);width:100%;text-align:center;color:#647899;font-size:13px;pointer-events:none}
 dialog{width:min(90vw,800px);border:0;border-radius:26px;text-align:center;color:inherit;padding:18px}
 dialog[open]{animation:pop .25s ease}@keyframes pop{from{opacity:0;transform:scale(.94)}}
 dialog::backdrop{background:#17243c99;backdrop-filter:blur(7px)}
-#ops{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;color:#55607a}
 dialog button{background:#eef3fa}
 .hide{opacity:0;pointer-events:none}
-@media(max-width:850px){header{top:12px;left:12px}nav{top:64px;font-size:12px}nav button{padding:7px 9px}nav .ic{display:none}#monitor{top:116px;right:12px;width:37%;font-size:11px}#back{top:12px;right:12px}aside{top:116px;left:12px;bottom:auto}aside button{padding:7px}aside .ic{width:20px;height:20px}footer{bottom:12px;gap:8px!important;padding:8px!important}#strip{max-width:40vw}#play{padding:11px 14px;font-size:12px}#stage{inset:28% 0 15%}#hint{bottom:16%}}
+@media(max-width:850px){header{top:12px;left:12px}nav{top:64px;font-size:12px}nav button{padding:7px 9px}nav .ic{display:none}#monitor{top:116px;right:12px;width:37%;font-size:11px}#back{top:12px;right:12px}aside{top:116px;left:12px;bottom:auto}aside button{padding:7px}aside .ic{width:20px;height:20px}footer{bottom:12px;gap:8px!important;padding:8px!important}#stage{inset:28% 0 15%}#hint{bottom:16%}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="creator.css">
-<script type="module" src="vendor/capsule-club-ui/capsule-club.js?v=gulubai-3"></script>
+<script type="module" src="vendor/capsule-club-ui/capsule-club.js?v=studio-zh-3"></script>
 <div id="stage" role="region" aria-label="场景编辑画布"></div>
 <header class="g studio-brand"><img src="branding/gulubai-logo.png" alt="GULUBAI" class="gulubai-logo"></header>
 
 <div id="sceneHeading"><span class="eyebrow">NOW STAGING</span><strong id="sceneName">月球片场</strong><span id="sceneMode">搭景模式</span></div>
 <section class="g" id="monitor" aria-label="真实摄像头"></section>
 <button class="g hide" id="back"></button>
-<aside id="assetLauncher" class="g"><button id="openAssets" aria-label="打开灵感库" aria-expanded="false" title="灵感库"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1.5"/><path d="M5 10v9h14v-9M10 14h4"/></svg><span>灵感库</span></button></aside><section id="assetDrawer" class="g" aria-label="灵感库" hidden><div class="asset-heading"><strong><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1.5"/><path d="M5 10v9h14v-9M10 14h4"/></svg><span>灵感库<small>INSPIRATION</small></span></strong><button id="closeAssets" aria-label="关闭灵感库">×</button></div><div id="assetTabs" role="tablist"></div><section class="scene-controls" id="sceneLibrary" aria-label="场景"><nav aria-label="选择片场"></nav><div id="sceneCamera"><strong>实体摄像头</strong></div></section><div id="assetContext"></div><div id="assetContent"><div id="models"></div></div></section>
+<aside id="assetLauncher" class="g"><button id="openAssets" aria-label="打开灵感库" aria-expanded="false" title="灵感库"><img class="ic inspiration-ic" src="branding/inspiration-icon.png" alt=""><span>灵感库</span></button></aside><section id="assetDrawer" class="g" aria-label="灵感库" hidden><div class="asset-heading"><strong><img class="ic inspiration-ic" src="branding/inspiration-icon.png" alt=""><span>灵感库<small>INSPIRATION</small></span></strong><button id="closeAssets" aria-label="关闭灵感库">×</button></div><div id="assetTabs" role="tablist"></div><section class="scene-controls" id="sceneLibrary" aria-label="场景"><nav aria-label="选择片场"></nav><div id="sceneCamera"><strong>实体摄像头</strong></div></section><div id="assetContext"></div><div id="assetContent"><div id="models"></div></div></section>
 <div id="hint"></div>
-<footer class="g" aria-label="分镜工具"><span class="storyboard-label">分镜<small>STORYBOARD</small></span><div id="strip"></div><button id="snap" title="拍摄分镜（空格）" aria-label="拍摄分镜"><span></span></button><button id="openCapturePod" class="capture-pod-button" title="3D 拍摄舱" aria-label="打开 3D 拍摄舱"></button><button id="play"></button></footer>
-<dialog id="pop" aria-label="分镜回放"><div id="film"></div><div id="ops"></div><button onclick="pop.close()">关闭</button></dialog>
-<dialog id="capturePod" class="capsule-dialog" aria-labelledby="capturePodTitle"><div class="capsule-dialog-head"><div><span>CAPSULE CAMERA</span><h2 id="capturePodTitle">3D 拍摄舱</h2><p>拉动星星，把当前机位收进分镜。</p></div><button id="closeCapturePod" aria-label="关闭 3D 拍摄舱">✕</button></div><capsule-star-pull id="captureStar" height="470" grid borderless title="拉动星星拍摄当前分镜"></capsule-star-pull><p class="capsule-dialog-note">星级只改变开启动画，不影响画面与机位数据。</p><p id="captureStatus" class="capsule-dialog-status" role="status"></p><div class="capsule-dialog-actions"><button id="captureNative">普通拍摄</button><button id="finishCapture">返回片场</button></div></dialog>
+<footer class="g" id="studioDock" aria-label="片场操作栏">
+  <div id="dockScenes" aria-label="场景切换"></div>
+  <div id="dockCenter" aria-label="录制和场景控制">
+    <div id="ambientLightControl"></div>
+    <div id="recordControl"><button type="button" id="recordToggle" aria-label="开始录制" aria-pressed="false" title="开始录制"><img class="record-art" src="branding/record-button.png" alt="" draggable="false"><span class="record-glyph" aria-hidden="true"></span></button><output id="recordTime" aria-label="录制时长">00:00</output></div>
+    <div id="sceneRotationControl"></div>
+  </div>
+  <div id="dockViews" aria-label="摄像头视角"></div>
+</footer>
 <script>
-const $=s=>document.querySelector(s),stage=$('#stage'),mon=$('#monitor'),strip=$('#strip'),pop=$('#pop'),nav=$('nav')
+const $=s=>document.querySelector(s),stage=$('#stage'),nav=$('nav')
 const I={cube:'<path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/>',leaf:'<path d="M5 20C5 11 11 5 20 5c0 9-6 15-15 15zM5 20l8-8"/>',wave:'<path d="M2 9c3-3 5-3 8 0s5 3 8 0 2-1 4-1M2 16c3-3 5-3 8 0s5 3 8 0 2-1 4-1"/>',
 rocket:'<path d="M12 2c4 3 5 9 3 14H9C7 11 8 5 12 2zM9 16l-3 3v-5M15 16l3 3v-5"/><circle cx="12" cy="9" r="2"/>',dino:'<path d="M2 17c3-5 7-7 11-7l2-5h4l2 3-4 2v7H2zM7 17v4M13 17v4"/>',sub:'<path d="M3 14a8 4 0 0 0 16 0 8 4 0 0 0-16 0M9 10V6h4v4M19 14l3-2v4z"/>',
 cam:'<rect x="2" y="7" width="14" height="10" rx="3"/><path d="M16 11l6-3v8l-6-3"/>',car:'<path d="M3 12l2-5h14l2 5v6h-2M3 18v-6M9 18h6"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',back:'<path d="M15 5l-7 7 7 7"/>',expand:'<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'}
@@ -65,8 +63,7 @@ moon:{white:['#e5e1e8','#b4b6d1'],body:['#fffdf4','#dcdce2'],fin:['#ff9575','#d7
 forest:{white:['#c8ec8a','#5f9e3e'],body:['#a6ec74','#3c9a3a'],fin:['#ffe27a','#e5961c'],sky:['#9fdcff','#fff5cf'],prop:'#3f9a4a',trunk:'#8a5a32',plat:'#4f7f3a',bg:'#eef6ea',dot:'#cfe3c6'},
 sea:{white:['#ffe7b0','#d4a35c'],body:['#ffe36a','#f09a00'],fin:['#ff9a7a','#d4472b'],sky:['#7fdcff','#1a5fb0'],prop:'#22a586',trunk:'#1b7a64',plat:'#3c6a9a',bg:'#e8f1fa',dot:'#c6d9ec'}}
 const SCENES=[['white','白模','cube'],['moon','月球','moon'],['forest','恐龙森林','leaf'],['sea','海底','wave']]
-let state={x:268,y:392,a:547,b:231,scene:'moon',white:false,model:'rocket',extras:[]},shoot=false,cam=true,drag=false,timer,uid=0,
-shots=[{...state,x:400},{...state,x:720,y:340},{...state,x:380,y:420,a:570,b:285}]
+let state={x:268,y:392,a:547,b:231,scene:'moon',white:false,model:'rocket',extras:[]},shoot=false,cam=true,drag=false,uid=0
 let selected=null, extraSerial=0, dragTarget=null;
 const key=s=>s.white?'white':s.scene
 function svg(w,h,body,k){let p='g'+(++uid),t=T[k];return ('<svg viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg"><defs>'+['white','body','fin','sky'].map(n=>'<linearGradient id="'+n+'" x2="'+(n=='sky'?0:1)+'" y2="1"><stop stop-color="'+t[n][0]+'"/><stop offset="1" stop-color="'+t[n][1]+'"/></linearGradient>').join('')+'<linearGradient id="blue" x2="1" y2="1"><stop stop-color="#71dfff"/><stop offset="1" stop-color="#0665ec"/></linearGradient></defs>'+body+'</svg>').replaceAll('id="','id="'+p).replaceAll('url(#','url(#'+p)}
@@ -97,41 +94,31 @@ function draw(){let {x,y,a,b,scene}=state,k=key(state),th=T[k],[name,fn,icon]=MO
 document.body.style.setProperty('--bg',th.bg);document.body.style.setProperty('--dot',th.dot)
 stage.innerHTML=shoot?preview(state):svg(1000,560,`<rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 53)" fill="${th.plat}" style="filter:drop-shadow(0 16px 15px #58608744)"/><rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 22)" fill="url(#white)" stroke="#ffffff99" stroke-width="3"/>${[[355,201,33],[713,278,22],[421,341,27],[616,364,60],[490,150,16],[670,220,14]].map(([u,v,r])=>prop(scene,k,u,v,r)).join('')}${scene==='moon'&&!state.white?`<g fill="#9195ad"><path d="M270 259l18 -21 23 7 12 23-32 8z"/><path d="M270 259l18 -21 23 7-20 10z" fill="#d1d0df"/><path d="M742 330l15 -15 25 9 7 15-29 7z"/><path d="M742 330l15 -15 25 9-20 5z" fill="#d1d0df"/><circle cx="405" cy="270" r="5"/><circle cx="383" cy="290" r="8"/><circle cx="570" cy="416" r="5"/></g><g transform="translate(650 262)"><ellipse rx="30" ry="9" fill="#777b9a33"/><path d="M0 0V-109" stroke="#7e8199" stroke-width="5" stroke-linecap="round"/><path d="M3 -108h52l-10 20 10 17H3z" fill="#f18c72"/><path d="M13 -100h18v13H13z" fill="#ffe4ba"/></g>`:''}<path d="M${x} ${y-28}L${a} ${b-158}V${b}Z" stroke="#86819d" stroke-width="1.6" stroke-dasharray="7 7" fill="#bdb5d515"/>${[...state.extras||[],{id:'primary',model:state.model,a,b}].sort((l,r)=>l.b-r.b).map(o=>sceneObject(o.id,o.model,o.a,o.b)).join('')}<ellipse cx="${x}" cy="${y}" rx="50" ry="20" fill="#45425c20" stroke="#f7f4e5" stroke-width="2"/><g data-camera="true" transform="translate(${x} ${y-33}) scale(${x>a?-.8:.8} .8)" fill="#e7ba51"><path d="M-22 0L-37 35M0 0V44M18 0L30 35" stroke="#6f6b7a" stroke-width="8" stroke-linecap="round"/><rect x="-38" y="-48" width="72" height="55" rx="12" fill="#d5a63f"/><rect x="-38" y="-52" width="66" height="48" rx="12" fill="#f4d16b"/><rect x="-28" y="-41" width="26" height="19" rx="5" fill="#615d71"/><path d="M29 -32L56 -45V-3L29 -16Z"/><circle cx="-21" cy="-59" r="17"/><circle cx="15" cy="-59" r="17"/></g><g transform="translate(${x} ${y-125})"><rect x="-46" y="-17" width="92" height="30" rx="15" fill="#f9f6ed"/><text text-anchor="middle" y="3" fill="#5f5b70" font-size="14" font-family="system-ui">${drag?(cam?'移动中':name+'移动中'):'相机 01'}</text></g>`,k)
 $('#back').classList.add('hide')
-$('#hint').textContent=shoot?'按空格拍摄 · 点「返回编辑」继续摆放':'拖动积木或机位调整位置 · 按空格拍摄'
+$('#hint').textContent='拖动积木或机位调整位置'
 nav.querySelectorAll('button').forEach(e=>{const active=e.dataset.k===k;e.classList.toggle('on',active);e.setAttribute('aria-pressed',String(active))})
 $('#sceneName').textContent=(SCENES.find(s=>s[0]===k)?.[1]||'白模')+'片场'
 $('#sceneMode').textContent=shoot?'取景模式':'搭景模式'
 if(window.updateAssetContext)window.updateAssetContext()}
 const fade=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches&&stage.animate([{opacity:.25,filter:'blur(4px)'},{opacity:1,filter:'blur(0)'}],{duration:350,easing:'ease-out'})
-nav.innerHTML=SCENES.map(([k,n,i])=>`<button data-k="${k}"><span class="scene-symbol ${k}">${ic(i)}</span><span>${n}</span></button>`).join('')
+nav.innerHTML=SCENES.map(([k,n])=>`<button type="button" data-k="${k}" aria-label="${n}" data-tooltip="${n}"><span class="scene-symbol ${k}" aria-hidden="true"><img class="scene-art" src="branding/scenes/${k}.png" alt="" draggable="false"></span></button>`).join('')
 nav.querySelectorAll('button').forEach(e=>e.onclick=()=>{let k=e.dataset.k;if(k=='white')state.white=true;else{state.scene=k;state.white=false}shoot=false;draw();fade()})
-$('#back').innerHTML=ic('back')+'返回编辑';$('#play').innerHTML=ic('play')+'分镜回放';$('#openCapturePod').innerHTML=ic('cam')
-const capturePod=$('#capturePod'),captureStatus=$('#captureStatus')
-$('#openCapturePod').onclick=()=>{captureStatus.textContent='';capturePod.showModal();$('#captureStar').wake?.(5000)}
-$('#closeCapturePod').onclick=$('#finishCapture').onclick=()=>capturePod.close()
-$('#captureNative').onclick=()=>{$('#snap').click();captureStatus.textContent='已拍摄当前机位，共 '+shots.length+' 个分镜。'}
-$('#captureStar').addEventListener('pull',e=>{$('#snap').click();captureStatus.textContent='已拍摄当前机位，共 '+shots.length+' 个分镜 · '+e.detail.stars+' 星开启动画'})
-capturePod.addEventListener('keydown',e=>e.stopPropagation())
+$('#back').innerHTML=ic('back')+'返回编辑'
 $('#back').onclick=()=>{shoot=false;draw();fade()}
 function move(e){if(!drag||!dragTarget)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223),px=482+u/f,py=Math.max(dragTarget==='camera'?145:236,270+v/f);if(dragTarget==='camera'){state.x=px;state.y=py}else if(dragTarget==='primary'){state.a=px;state.b=py}else{state.extras=state.extras.map(o=>o.id===dragTarget?{...o,a:px,b:py}:o)}draw()}
 stage.onpointerdown=e=>{if(shoot)return;let hit=e.target.closest('[data-object]'),cameraHit=e.target.closest('[data-camera]');if(hit){selected=hit.dataset.object;dragTarget=selected;cam=false}else if(cameraHit){dragTarget='camera';cam=true}else{selected=null;dragTarget=null;draw();return}stage.setPointerCapture(e.pointerId);drag=true;draw()}
 stage.onpointermove=move;stage.onlostpointercapture=()=>{drag=false;dragTarget=null;draw()}
-function list(){strip.innerHTML=shots.map((s,i)=>'<button><b>'+String(i+1).padStart(2,'0')+'</b>'+preview(s)+'</button>').join('');Array.from(strip.children).forEach((el,i)=>el.onclick=()=>{show(i);$('#ops').insertAdjacentHTML('beforeend','<button id="use">恢复机位</button><button id="del">删除</button>');$('#use').onclick=()=>{state={...shots[i],extras:[...(shots[i].extras||[])]};selected=null;shoot=false;draw();fade();pop.close()};$('#del').onclick=()=>{shots.splice(i,1);list();pop.close()}});$('#play').disabled=!shots.length}
-function show(i){$('#film').innerHTML=preview(shots[i]);$('#ops').innerHTML='<span>分镜 '+(i+1)+' / '+shots.length+'</span>';if(!pop.open)pop.showModal()}
-$('#play').onclick=()=>{let i=0;show(i);timer=setInterval(()=>show(++i%shots.length),1300)}
-pop.onclose=()=>clearInterval(timer)
-$('#snap').onclick=()=>{shots.push({...state});list();strip.scrollLeft=strip.scrollWidth;window.StudioFeedback?.capture()}
-document.onkeydown=e=>{if(e.code=='Space'&&!pop.open&&!e.target.closest('input,textarea,button,select,dialog')){e.preventDefault();if(!e.repeat)$('#snap').click()}}
-draw();list()
+draw()
 </script>
 <link rel="stylesheet" href="viewport.css">
-<script src="viewport.js?v=mechanical-1"></script>
+<script src="viewport.js?v=block-scan-2"></script>
 <script src="creator.js?v=mechanical-1"></script>
-<link rel="stylesheet" href="assets.css">
-<script src="assets.js?v=mechanical-1"></script>
-<link rel="stylesheet" href="miniature.css">
-<link rel="stylesheet" href="capsule-theme.css?v=inspiration-3">
+<link rel="stylesheet" href="assets.css?v=model-art-1">
+<script src="assets.js?v=category-art-1"></script>
+<link rel="stylesheet" href="miniature.css?v=category-art-1">
+<link rel="stylesheet" href="capsule-theme.css?v=category-art-1">
 <link rel="stylesheet" href="mechanical-feedback.css?v=1">
+<link rel="stylesheet" href="ui-handoff.css?v=5">
+<script src="ui-handoff.js?v=4"></script>
 <script src="capsule-shell.js?v=mechanical-1"></script>
 <div class="hardware-status" role="status"><span class="live"></span>模拟积木 <strong>2/2</strong></div>
 </html>
