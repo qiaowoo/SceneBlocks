@@ -86,7 +86,19 @@
 #ambientLight:hover .ambient-sun image, #ambientLight.is-dragging .ambient-sun image { transform: scale(1.12); }
 #ambientTime { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #stage > svg { filter: var(--ambient-filter, none); }
-#sceneRotationControl { display: grid; place-items: center; flex: none; }
+#sceneRotationControl { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; }
+#clearModels {
+  display: block; width: var(--dock-control-size); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; box-shadow: none!important; cursor: pointer; touch-action: manipulation;
+}
+#clearModels:hover, #clearModels:active { transform: none!important; scale: 1; background: transparent; }
+.clear-models-icon {
+  display: block; width: 88%; height: 88%; margin: 6%; overflow: visible; pointer-events: none;
+  transition: rotate .12s, scale .12s;
+}
+#clearModels:hover .clear-models-icon { rotate: -6deg; }
+#clearModels:active .clear-models-icon { scale: .92; }
+#clearModels:disabled .clear-models-icon { opacity: .45; filter: grayscale(.6); }
 #trackball {
   display: block; width: var(--dock-control-size); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%;
   background: transparent; box-shadow: none!important; cursor: grab; touch-action: none; user-select: none;
@@ -100,7 +112,7 @@
 #trackball:hover .trackball-globe { rotate: -6deg; }
 #trackball.is-dragging .trackball-globe { rotate: 0deg; scale: .94; }
 #trackball:disabled .trackball-globe { opacity: .45; filter: grayscale(.6); }
-#cameraSourceCards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; width: min(100%, 524px); }
+#cameraSourceCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(100%, 524px); }
 .camera-source-card {
   min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 4px;
   border: 2px solid var(--capsule-ink); border-radius: 10px; background: #fff;
@@ -112,10 +124,9 @@
   position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; width: 100%; aspect-ratio: 16 / 9; flex: none;
   overflow: hidden; border: 1px solid #3d24705c; border-radius: 6px; background: #eee7fb; color: #6e5797;
 }
-.camera-source-card[data-source='scene'] .source-preview { background: #f5edff; }
-.camera-source-card[data-source='external'] .source-preview { background: #d5ebfb; }
-.camera-source-card[data-source='network'] .source-preview { background: #d6f5e7; }
-.camera-source-card[data-source='blender'] .source-preview { background: #e8dcfa; }
+.camera-source-card[data-source='stage'] .source-preview { background: #f5edff; }
+.camera-source-card[data-source='prop'] .source-preview { background: #d5ebfb; }
+.camera-source-card[data-source='film'] .source-preview { background: #e8dcfa; }
 .source-preview svg { width: 17px; height: 17px; }
 .source-preview img, .source-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .source-preview video { object-fit: cover; }
@@ -191,3 +202,15 @@
 #recordingInputStatus { width: 100%; margin: 0; color: #796894; font-size: 12px; }
 #recordingPreview { width: 100%; max-height: 240px; border-radius: 10px; background: #202938; }
 #recordingPreview[hidden] { display: none; }
+#dockViews { gap: 7px; }
+#cameraModelToggle {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; width: 50px; padding: 5px 2px; border: 2px solid var(--capsule-ink); border-radius: 10px;
+  background: #fff; box-shadow: 0 2px 0 var(--capsule-ink); color: var(--capsule-ink);
+  font-size: 9px; line-height: 1.1; font-weight: 800;
+}
+#cameraModelToggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+#cameraModelToggle:hover { background: #fff0ba; }
+#cameraModelToggle.on { background: var(--capsule-butter); }
+#blenderLive { display: block; width: 100%; height: 100%; object-fit: cover; background: #020813; }
+@media(max-width:1100px) { #cameraModelToggle { width: 42px; font-size: 8px; } }

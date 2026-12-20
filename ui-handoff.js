@@ -4,25 +4,29 @@
   const q = id => document.getElementById(id);
   const stage = q('stage');
   const monitor = q('monitor');
+  // 3 个 Blender 虚拟镜头：点击卡片 -> 切换 Blender 场景相机 -> 8765 预览就是该镜头画面
+  const CAMERA_API = 'http://127.0.0.1:8800/api/camera/active';
+  const PREVIEW_URL = 'http://127.0.0.1:8765/preview.mjpg';
   const sources = [
-    { id: 'scene', label: '场景视口' },
-    { id: 'external', label: '外接摄像头' },
-    { id: 'network', label: '网络摄像头' },
-    { id: 'blender', label: 'Blender 虚拟摄像头' },
+    { id: 'stage', label: '顶视', url: PREVIEW_URL, mode: 'stage' },
+    { id: 'film', label: '俯视', url: PREVIEW_URL, mode: 'film' },
+    { id: 'prop', label: '虚拟摄像头', url: PREVIEW_URL, mode: 'prop' },
   ];
 
   q('dockViews').innerHTML = `
       <div id="cameraSourceCards">
-        ${sources.map(({id, label}) => `
+        ${sources.map(({id, label, url}) => `
           <button type="button" class="camera-source-card" data-source="${id}" aria-pressed="false">
             <span class="source-preview" aria-hidden="true">
-              ${id === 'scene' ? '<img id="scenePreview" alt="">' : ic('cam')}
-              ${id === 'external' ? '<video id="externalCameraPreview" autoplay muted playsinline hidden></video>' : ''}
-              ${id !== 'scene' ? '<span class="source-offline">未连接</span>' : ''}
+              <img class="source-live-img" src="${url}" alt="">
             </span>
             <span class="source-label">${label}</span>
           </button>`).join('')}
-      </div>`;
+      </div>
+      <button type="button" id="cameraModelToggle" aria-pressed="false" title="在顶视、俯视里显示或隐藏虚拟摄像头模型">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>显示摄像头</span>
+      </button>`;
   q('sceneRotationControl').innerHTML = `
         <button type="button" id="trackball" aria-label="旋转整个场景，拖动或使用方向键">
           <svg class="trackball-globe" viewBox="0 0 256 256" aria-hidden="true">
@@ -47,6 +51,18 @@
             </g>
           </svg>
         </button>`;
+  q('sceneRotationControl').insertAdjacentHTML('beforeend', `
+        <button type="button" id="clearModels" aria-label="一键清除场上的所有模型" title="一键清除场上的所有模型">
+          <svg class="clear-models-icon" viewBox="0 0 256 256" aria-hidden="true">
+            <g stroke="#361747" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M66 88h124" fill="none" stroke-width="14"/>
+              <path d="M102 88V66c0-8 6-14 14-14h24c8 0 14 6 14 14v22" fill="#d5c5e5"/>
+              <path d="M82 88l9 108c1 9 8 15 17 15h40c9 0 16-6 17-15l9-108" fill="#d5c5e5"/>
+              <path d="M110 118v56M146 118v56" fill="none" stroke-width="8"/>
+            </g>
+            <path d="M204 60l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="#f7b84a" stroke="#361747" stroke-width="5" stroke-linejoin="round"/>
+          </svg>
+        </button>`);
   q('ambientLightControl').innerHTML = `
         <div id="ambientLight" role="slider" tabindex="0" aria-label="环境光，拖动太阳调整时间" aria-valuemin="0" aria-valuemax="100">
           <svg viewBox="-8 -10 112 62" aria-hidden="true">
@@ -63,17 +79,12 @@
         </div>`;
   document.body.insertAdjacentHTML('beforeend', `
     <section id="cameraMainView" aria-label="摄像头主画面" hidden>
-      <div id="unconnectedCamera" class="camera-main-card" hidden>
-        ${ic('cam')}
-        <strong id="cameraMainTitle"></strong>
-        <span>等待摄像头画面</span>
-      </div>
+      <img id="cameraMainImg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
     </section>`);
 
   const mainView = q('cameraMainView');
-  const placeholder = q('unconnectedCamera');
+  const cameraMainImg = q('cameraMainImg');
   const cards = [...q('cameraSourceCards').querySelectorAll('button')];
-  mainView.append(monitor);
   const sceneLibrary = q('sceneLibrary');
   q('dockScenes').append(sceneLibrary);
   sceneLibrary.querySelectorAll('button[data-tooltip]').forEach(button => {
@@ -87,47 +98,55 @@
 
   let activeSource = sources[0];
   function selectSource(id) {
-    const source = sources.find(item => item.id === id);
+    const source = sources.find(item => item.id === id) || sources[0];
     activeSource = source;
     cards.forEach(card => {
-      const selected = card.dataset.source === id;
+      const selected = card.dataset.source === source.id;
       card.classList.toggle('is-active', selected);
       card.setAttribute('aria-pressed', String(selected));
     });
-    mainView.hidden = id === 'scene';
-    stage.inert = id !== 'scene';
-    monitor.hidden = id !== 'external';
-    placeholder.hidden = id === 'scene' || id === 'external';
-    q('cameraMainTitle').textContent = source.label;
-    q('trackball').disabled = id !== 'scene';
-    if (!mainView.hidden) positionMainView();
+    mainView.hidden = false;
+    stage.inert = true;
+    cameraMainImg.src = source.url;
+    positionMainView();
+    q('trackball').disabled = false;  // 地球仪现在控制背景旋转，始终可用
+    // 切换 Blender 当前镜头（stage / prop / film）
+    fetch(CAMERA_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: source.mode }),
+    }).catch(() => {});
   }
 
   cards.forEach(card => card.addEventListener('click', () => selectSource(card.dataset.source)));
+  // 虚拟摄像头模型开关：默认隐藏，点击后顶视/俯视里才看得到它
+  let cameraModelVisible = false;
+  try { cameraModelVisible = localStorage.getItem('sceneblocks-camera-model') === '1'; } catch {}
+  function renderCameraModelToggle() {
+    const b = q('cameraModelToggle');
+    if (!b) return;
+    b.classList.toggle('on', cameraModelVisible);
+    b.setAttribute('aria-pressed', String(cameraModelVisible));
+    b.querySelector('span').textContent = cameraModelVisible ? '隐藏摄像头' : '显示摄像头';
+  }
+  function sendCameraModel(visible) {
+    fetch('http://127.0.0.1:8800/api/camera-model', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visible: Boolean(visible) }),
+    }).catch(() => {});
+  }
+  const cameraModelToggle = q('cameraModelToggle');
+  if (cameraModelToggle) cameraModelToggle.addEventListener('click', () => {
+    cameraModelVisible = !cameraModelVisible;
+    try { localStorage.setItem('sceneblocks-camera-model', cameraModelVisible ? '1' : '0'); } catch {}
+    renderCameraModelToggle();
+    sendCameraModel(cameraModelVisible);
+  });
+  renderCameraModelToggle();
+  sendCameraModel(cameraModelVisible);
   new ResizeObserver(positionMainView).observe(stage);
   window.addEventListener('resize', positionMainView);
   new MutationObserver(positionMainView).observe(document.body, {attributes: true, attributeFilter: ['class']});
-
-  // Use the current viewport for its thumbnail; SVG IDs stay isolated in an image.
-  function updateScenePreview() {
-    const svg = stage.querySelector('svg');
-    if (svg) q('scenePreview').src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
-  }
-  new MutationObserver(updateScenePreview).observe(stage, {childList: true});
-  updateScenePreview();
-
-  // The existing physical camera owns its stream. The card displays that same stream.
-  const realCamera = q('realCamera');
-  const externalPreview = q('externalCameraPreview');
-  const externalCard = cards.find(card => card.dataset.source === 'external');
-  function updateExternalPreview() {
-    const active = monitor.querySelector('.camera-screen').classList.contains('active');
-    externalPreview.srcObject = active ? realCamera.srcObject : null;
-    externalPreview.hidden = !active;
-    externalCard.querySelector('.source-offline').hidden = active;
-  }
-  new MutationObserver(updateExternalPreview).observe(monitor.querySelector('.camera-screen'), {attributes: true, attributeFilter: ['class']});
-  updateExternalPreview();
 
   // The recording controls publish UI session events for the recording integration.
   const recordToggle = q('recordToggle');
@@ -207,6 +226,52 @@
   }
   drawGlobe(0, 0);
 
+  // —— 地球仪 → 旋转 Blender 背景；环境光滑块 → Blender 环境光 ——
+  const API_BASE = 'http://127.0.0.1:8800';
+  let rotateLast = 0, rotateTimer = null, ambientLast = 0, ambientTimer = null;
+
+  function pushRotate() {
+    fetch(API_BASE + '/api/environment/rotate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ yaw: horizontal, tilt: vertical }),
+    }).catch(() => {});
+  }
+  function sendRotate() {
+    const now = Date.now();
+    if (now - rotateLast > 80) { rotateLast = now; pushRotate(); }
+    else if (!rotateTimer) rotateTimer = setTimeout(() => { rotateTimer = null; rotateLast = Date.now(); pushRotate(); }, 80);
+  }
+
+  function pushAmbient(detail) {
+    fetch(API_BASE + '/api/light/ambient', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(detail),
+    }).catch(() => {});
+  }
+  function sendAmbient(detail) {
+    const now = Date.now();
+    if (now - ambientLast > 80) { ambientLast = now; pushAmbient(detail); }
+    else if (!ambientTimer) ambientTimer = setTimeout(() => { ambientTimer = null; ambientLast = Date.now(); pushAmbient(detail); }, 80);
+  }
+
+  // 一键清除场上的所有模型（Blender /clear + 清空 UI 的绑定状态）
+  q('clearModels').addEventListener('click', async () => {
+    const btn = q('clearModels');
+    btn.disabled = true;
+    try {
+      await fetch(API_BASE + '/api/models/clear', { method: 'POST' });
+      state.extras = [];
+      selected = null;
+      if (typeof draw === 'function') draw();
+      window.updateAssetContext?.();
+      window.StudioFeedback?.success(btn);
+    } catch (err) {
+      window.StudioFeedback?.error(btn);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   function rotate(dx, dy) {
     horizontal = ((horizontal + dx + 180) % 360 + 360) % 360 - 180;
     vertical = Math.max(-55, Math.min(55, vertical + dy));
@@ -214,7 +279,7 @@
     stage.style.setProperty('--scene-tilt', `${vertical * .2}deg`);
     stage.style.setProperty('--scene-compression', Math.cos(vertical * Math.PI / 180));
     drawGlobe(horizontal, vertical * .5);
-    q('scenePreview').style.transform = `rotate(${horizontal}deg) skewX(${vertical * .2}deg) scaleY(${Math.cos(vertical * Math.PI / 180)})`;
+    sendRotate();
   }
 
   trackball.addEventListener('pointerdown', event => {
@@ -275,16 +340,17 @@
 
     const filter = `brightness(${(.8 + .2 * height).toFixed(3)}) sepia(${((1 - height) * .4).toFixed(3)}) saturate(${(1 + (1 - height) * .2).toFixed(3)})`;
     stage.style.setProperty('--ambient-filter', filter);
-    q('scenePreview').style.filter = filter;
 
-    document.dispatchEvent(new CustomEvent('sceneblocks:ambient-light', {detail: {
+    const ambientDetail = {
       position: dayPosition,
       time,
       sun_elevation_deg: 70 * height,
       sun_azimuth_deg: 90 + 180 * dayPosition,
       color_temperature_k: Math.round(2500 + 3300 * height),
       strength: .25 + .75 * height,
-    }}));
+    };
+    document.dispatchEvent(new CustomEvent('sceneblocks:ambient-light', {detail: ambientDetail}));
+    sendAmbient(ambientDetail);
   }
 
   function ambientFromPointer(event) {
@@ -320,5 +386,5 @@
   });
 
   setAmbient(dayPosition);
-  selectSource('scene');
+  selectSource('stage');
 })();

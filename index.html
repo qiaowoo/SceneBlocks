@@ -92,6 +92,13 @@ function extrasPreview(s){return (s.extras||[]).map(o=>MODELS[o.model][1](240+(o
 function preview(s){let d=Math.hypot(s.x-s.a,s.y-s.b),t=(s.a-s.x)/d||0,k=key(s);return svg(480,270,`<rect width="480" height="270" fill="url(#sky)"/>${deco(s.scene,k)}<path d="M0 188Q200 161 480 190V270H0" fill="url(#white)"/>${extrasPreview(s)}${MODELS[s.model][1](240,237,Math.min(1.4,292/d),t*34)}<path d="M20 49V20H49M431 20H460V49M20 221V250H49M431 250H460V221" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>`,k)}
 function draw(){let {x,y,a,b,scene}=state,k=key(state),th=T[k],[name,fn,icon]=MODELS[state.model]
 document.body.style.setProperty('--bg',th.bg);document.body.style.setProperty('--dot',th.dot)
+if(stage.dataset.live==='1'){
+$('#back').classList.add('hide')
+$('#hint').textContent='Blender 实时预览'
+nav.querySelectorAll('button').forEach(e=>{const active=e.dataset.k===k;e.classList.toggle('on',active);e.setAttribute('aria-pressed',String(active))})
+$('#sceneName').textContent=(SCENES.find(s=>s[0]===k)?.[1]||'白模')+'片场'
+$('#sceneMode').textContent=shoot?'取景模式':'搭景模式'
+if(window.updateAssetContext)window.updateAssetContext();return}
 stage.innerHTML=shoot?preview(state):svg(1000,560,`<rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 53)" fill="${th.plat}" style="filter:drop-shadow(0 16px 15px #58608744)"/><rect width="620" height="620" rx="48" transform="matrix(.72 .4 -.72 .4 482 22)" fill="url(#white)" stroke="#ffffff99" stroke-width="3"/>${[[355,201,33],[713,278,22],[421,341,27],[616,364,60],[490,150,16],[670,220,14]].map(([u,v,r])=>prop(scene,k,u,v,r)).join('')}${scene==='moon'&&!state.white?`<g fill="#9195ad"><path d="M270 259l18 -21 23 7 12 23-32 8z"/><path d="M270 259l18 -21 23 7-20 10z" fill="#d1d0df"/><path d="M742 330l15 -15 25 9 7 15-29 7z"/><path d="M742 330l15 -15 25 9-20 5z" fill="#d1d0df"/><circle cx="405" cy="270" r="5"/><circle cx="383" cy="290" r="8"/><circle cx="570" cy="416" r="5"/></g><g transform="translate(650 262)"><ellipse rx="30" ry="9" fill="#777b9a33"/><path d="M0 0V-109" stroke="#7e8199" stroke-width="5" stroke-linecap="round"/><path d="M3 -108h52l-10 20 10 17H3z" fill="#f18c72"/><path d="M13 -100h18v13H13z" fill="#ffe4ba"/></g>`:''}<path d="M${x} ${y-28}L${a} ${b-158}V${b}Z" stroke="#86819d" stroke-width="1.6" stroke-dasharray="7 7" fill="#bdb5d515"/>${[...state.extras||[],{id:'primary',model:state.model,a,b}].sort((l,r)=>l.b-r.b).map(o=>sceneObject(o.id,o.model,o.a,o.b)).join('')}<ellipse cx="${x}" cy="${y}" rx="50" ry="20" fill="#45425c20" stroke="#f7f4e5" stroke-width="2"/><g data-camera="true" transform="translate(${x} ${y-33}) scale(${x>a?-.8:.8} .8)" fill="#e7ba51"><path d="M-22 0L-37 35M0 0V44M18 0L30 35" stroke="#6f6b7a" stroke-width="8" stroke-linecap="round"/><rect x="-38" y="-48" width="72" height="55" rx="12" fill="#d5a63f"/><rect x="-38" y="-52" width="66" height="48" rx="12" fill="#f4d16b"/><rect x="-28" y="-41" width="26" height="19" rx="5" fill="#615d71"/><path d="M29 -32L56 -45V-3L29 -16Z"/><circle cx="-21" cy="-59" r="17"/><circle cx="15" cy="-59" r="17"/></g><g transform="translate(${x} ${y-125})"><rect x="-46" y="-17" width="92" height="30" rx="15" fill="#f9f6ed"/><text text-anchor="middle" y="3" fill="#5f5b70" font-size="14" font-family="system-ui">${drag?(cam?'移动中':name+'移动中'):'相机 01'}</text></g>`,k)
 $('#back').classList.add('hide')
 $('#hint').textContent='拖动积木或机位调整位置'
@@ -104,21 +111,34 @@ nav.innerHTML=SCENES.map(([k,n])=>`<button type="button" data-k="${k}" aria-labe
 nav.querySelectorAll('button').forEach(e=>e.onclick=()=>{let k=e.dataset.k;if(k=='white')state.white=true;else{state.scene=k;state.white=false}shoot=false;draw();fade()})
 $('#back').innerHTML=ic('back')+'返回编辑'
 $('#back').onclick=()=>{shoot=false;draw();fade()}
-function move(e){if(!drag||!dragTarget)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223),px=482+u/f,py=Math.max(dragTarget==='camera'?145:236,270+v/f);if(dragTarget==='camera'){state.x=px;state.y=py}else if(dragTarget==='primary'){state.a=px;state.b=py}else{state.extras=state.extras.map(o=>o.id===dragTarget?{...o,a:px,b:py}:o)}draw()}
-stage.onpointerdown=e=>{if(shoot)return;let hit=e.target.closest('[data-object]'),cameraHit=e.target.closest('[data-camera]');if(hit){selected=hit.dataset.object;dragTarget=selected;cam=false}else if(cameraHit){dragTarget='camera';cam=true}else{selected=null;dragTarget=null;draw();return}stage.setPointerCapture(e.pointerId);drag=true;draw()}
+function move(e){if(stage.dataset.live==='1'||!drag||!dragTarget)return;let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.firstChild.getScreenCTM().inverse()),u=p.x-482,v=p.y-270,f=Math.max(1,Math.abs(u)/405+Math.abs(v)/223),px=482+u/f,py=Math.max(dragTarget==='camera'?145:236,270+v/f);if(dragTarget==='camera'){state.x=px;state.y=py}else if(dragTarget==='primary'){state.a=px;state.b=py}else{state.extras=state.extras.map(o=>o.id===dragTarget?{...o,a:px,b:py}:o)}draw()}
+stage.onpointerdown=e=>{if(stage.dataset.live==='1'||shoot)return;let hit=e.target.closest('[data-object]'),cameraHit=e.target.closest('[data-camera]');if(hit){selected=hit.dataset.object;dragTarget=selected;cam=false}else if(cameraHit){dragTarget='camera';cam=true}else{selected=null;dragTarget=null;draw();return}stage.setPointerCapture(e.pointerId);drag=true;draw()}
 stage.onpointermove=move;stage.onlostpointercapture=()=>{drag=false;dragTarget=null;draw()}
 draw()
 </script>
+<script>
+(() => {
+  const live=document.createElement('img');
+  live.id='blenderLive'; live.alt='Blender 实时预览'; live.decoding='async';
+  live.src='http://127.0.0.1:8765/preview.mjpg';
+  live.style.cssText='width:100%;height:100%;object-fit:cover;background:#020813;border-radius:16px';
+  stage.replaceChildren(live);
+  stage.dataset.live='1';
+})();
+</script>
 <link rel="stylesheet" href="viewport.css">
-<script src="viewport.js?v=block-scan-2"></script>
+<script src="viewport.js?v=live-1"></script>
 <script src="creator.js?v=mechanical-1"></script>
-<link rel="stylesheet" href="assets.css?v=model-art-1">
-<script src="assets.js?v=category-art-1"></script>
+<script>window.SCENEBLOCKS_MODEL_ENDPOINT='http://127.0.0.1:8800/api/model';</script>
+<link rel="stylesheet" href="assets.css?v=live-1">
+<script src="assets.js?v=live-1"></script>
+<script src="scan-poller.js?v=live-1"></script>
+<script src="environment.js?v=live-1"></script>
 <link rel="stylesheet" href="miniature.css?v=category-art-1">
-<link rel="stylesheet" href="capsule-theme.css?v=category-art-1">
+<link rel="stylesheet" href="capsule-theme.css?v=live-1">
 <link rel="stylesheet" href="mechanical-feedback.css?v=1">
-<link rel="stylesheet" href="ui-handoff.css?v=5">
-<script src="ui-handoff.js?v=4"></script>
+<link rel="stylesheet" href="ui-handoff.css?v=live-1">
+<script src="ui-handoff.js?v=live-1"></script>
 <script src="capsule-shell.js?v=mechanical-1"></script>
-<div class="hardware-status" role="status"><span class="live"></span>模拟积木 <strong>2/2</strong></div>
+<div class="hardware-status" role="status"><span class="live"></span>实时追踪</div>
 </html>

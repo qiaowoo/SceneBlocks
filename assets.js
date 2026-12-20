@@ -3,6 +3,15 @@
   const q=id=>document.getElementById(id), drawer=q('assetDrawer'), launcher=q('openAssets'), tabs=q('assetTabs'), content=q('assetContent');
   const categories=['全部','已收藏','交通工具','动物','人物','自然植物','建筑','其他道具','导入文件'];
   const tabList=[[1,'我的素材'],[2,'AI创作'],[0,'趣味玩法'],[3,'我的创意']];
+  const STL_ASSETS=[
+    {id:'planet_stl',name:'星球',cat:'其他道具',thumb:'assets/models/星球.png'},
+    {id:'ship_stl',name:'飞船',cat:'交通工具',thumb:'assets/models/飞船.png'},
+    {id:'space_station',name:'太空站',cat:'建筑',thumb:'assets/models/太空站.png'},
+    {id:'car',name:'小汽车',cat:'交通工具',thumb:'assets/models/小汽车.png'},
+    {id:'dino',name:'恐龙',cat:'动物',thumb:'assets/models/恐龙.png'},
+    {id:'mushroom',name:'蘑菇',cat:'自然植物',thumb:'assets/models/蘑菇.png'},
+  ];
+  const stlById=Object.fromEntries(STL_ASSETS.map(a=>[a.id,a]));
   let tab=0, category='全部', query='', assetView='claw', files=[], busy=false;
   const fileUrls=[];
   const collected=new Set();
@@ -18,7 +27,7 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden)setOpen(false)});
   drawer.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.matches('input,textarea'))e.stopPropagation()});
   function chosen(){return selected==='primary'?state.model:state.extras?.find(o=>o.id===selected)?.model}
-  function currentName(){return chosen()?MODELS[chosen()][0]:null}
+  function currentName(){return chosen()?assetNameOf(chosen()):null}
   function updateContext(){
     if(tab!==1)return;
     const name=currentName();
@@ -52,45 +61,39 @@
   }
   function renderScan(){
     if(!scan)return;
-    const {el,state:s}=scan,stream=q('realCamera').srcObject,video=el.querySelector('video');
-    if(video.srcObject!==stream)video.srcObject=stream;
-    if(!stream&&s==='scanning'){stopScanning();scan.state='idle';return renderScan()}
-    const error=document.querySelector('#monitor .camera-error');
-    el.dataset.state=s;el.classList.toggle('live',!!stream);
-    el.querySelector('.block-scan-placeholder').textContent=error&&!error.hidden?error.textContent:'正在开启外接摄像头…';
-    el.querySelector('.block-scan-target .asset-thumb').innerHTML=thumbnail(scan.model);
-    el.querySelector('.block-scan-target small').textContent=s==='success'?'已绑定':'正在绑定';
-    el.querySelector('.block-scan-target strong').textContent=MODELS[scan.model][0];
-    el.querySelector('.block-scan-status').textContent=s==='success'?scan.result:!stream?'需要外接摄像头画面才能扫描':s==='scanning'?'正在扫描，请把积木放进取景框…':s==='timeout'?'未识别到积木，请调整位置后重新扫描':'把积木放到摄像头前，点击开始扫描';
+    const {el,state:s}=scan;
+    el.dataset.state=s;el.classList.toggle('live',true);
+    el.querySelector('.block-scan-placeholder').textContent='正在开启扫描摄像头…';
+    el.querySelector('.block-scan-target .asset-thumb').innerHTML=assetThumbHTML(scan.model);
+    el.querySelector('.block-scan-target small').textContent=s==='success'?'已配对':'正在配对';
+    el.querySelector('.block-scan-target strong').textContent=assetNameOf(scan.model);
+    el.querySelector('.block-scan-status').textContent=s==='success'?scan.result:s==='scanning'?'正在扫描，请把积木放进取景框…':s==='timeout'?'未识别到积木，请调整位置后重新扫描':'把积木放到摄像头前，点击开始扫描';
     const start=el.querySelector('[data-act="start"]');
-    start.hidden=s==='success';start.disabled=!stream||s==='scanning';
+    start.hidden=s==='success';start.disabled=s==='scanning';
     start.textContent=s==='scanning'?'扫描中…':s==='timeout'?'重新扫描':'开始扫描';
     el.querySelector('[data-act="exit"]').textContent=s==='success'?'完成':'退出';
   }
   function openScan(model){
     if(scan){stopScanning();Object.assign(scan,{model,state:'idle'});return renderScan()}
     const el=document.createElement('section');el.id='blockScan';el.className='block-scan';el.setAttribute('aria-label','扫描绑定积木');
-    el.innerHTML='<div class="block-scan-camera"><video autoplay muted playsinline></video><p class="block-scan-placeholder"></p><span class="block-scan-frame" aria-hidden="true"></span><div class="block-scan-success"><strong>配对成功</strong></div></div><div class="block-scan-bar"><div class="block-scan-target"><span class="asset-thumb"></span><span><small>正在绑定</small><strong></strong></span></div><p class="block-scan-status" role="status"></p><div class="block-scan-actions"><button type="button" data-act="start"></button><button type="button" data-act="exit"></button></div></div>';
-    scan={el,model,state:'idle',timer:0,result:'',cameraWasOn:!!window.SceneCamera?.active};
+    el.innerHTML='<div class="block-scan-camera"><img id="blockScanCamera" src="http://127.0.0.1:8767/preview.mjpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"><p class="block-scan-placeholder"></p><span class="block-scan-frame" aria-hidden="true"></span><div class="block-scan-success"><strong>配对成功</strong></div></div><div class="block-scan-bar"><div class="block-scan-target"><span class="asset-thumb"></span><span><small>正在绑定</small><strong></strong></span></div><p class="block-scan-status" role="status"></p><div class="block-scan-size" role="group" aria-label="模型大小"><span>大小</span><button type="button" data-size="small" aria-pressed="false">小</button><button type="button" data-size="medium" aria-pressed="true" class="on">中</button><button type="button" data-size="large" aria-pressed="false">大</button><button type="button" data-size="xlarge" aria-pressed="false">超大</button></div><div class="block-scan-actions"><button type="button" data-act="start"></button><button type="button" data-act="exit"></button></div></div>';
+    scan={el,model,state:'idle',timer:0,result:'',size:'medium',cameraWasOn:!!window.SceneCamera?.active};
     el.querySelector('[data-act="start"]').onclick=()=>{
       scan.state='scanning';clearTimeout(scan.timer);
       scan.timer=setTimeout(()=>{if(scan?.state!=='scanning')return;stopScanning();scan.state='timeout';renderScan();window.StudioFeedback?.error(el)},SCAN_TIMEOUT);
-      document.dispatchEvent(new CustomEvent('sceneblocks:block-scan-start',{detail:{model:scan.model}}));
+      document.dispatchEvent(new CustomEvent('sceneblocks:block-scan-start',{detail:{model:scan.model,size:scan.size}}));
       renderScan();
     };
     el.querySelector('[data-act="exit"]').onclick=closeScan;
+    el.querySelectorAll('[data-size]').forEach(b=>{b.onclick=()=>{if(!scan||scan.state==='success')return;scan.size=b.dataset.size;el.querySelectorAll('[data-size]').forEach(x=>{const on=x.dataset.size===scan.size;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on))});document.dispatchEvent(new CustomEvent('sceneblocks:block-scan-size',{detail:{size:scan.size}}));}});
     document.body.append(el);placeScan();addEventListener('resize',placeScan);scanWatch.observe(q('stage'));
     renderScan();
-    if(!scan.cameraWasOn)window.SceneCamera?.start();
   }
   function closeScan(){
     if(!scan)return;stopScanning();
-    const {el,cameraWasOn}=scan;scan=null;
-    el.querySelector('video').srcObject=null;el.remove();removeEventListener('resize',placeScan);scanWatch.disconnect();
-    if(!cameraWasOn)window.SceneCamera?.stop();
+    const {el}=scan;scan=null;
+    el.remove();removeEventListener('resize',placeScan);scanWatch.disconnect();
   }
-  new MutationObserver(()=>renderScan()).observe(document.querySelector('#monitor .camera-screen'),{attributes:true,attributeFilter:['class']});
-  new MutationObserver(()=>renderScan()).observe(document.querySelector('#monitor .camera-error'),{attributes:true,childList:true});
   window.addEventListener('sceneblocks:block-scanned',e=>{
     if(scan?.state!=='scanning'||e.detail?.blockId==null)return;
     const {blockId,a,b}=e.detail,id='block-'+encodeURIComponent(String(blockId)).replaceAll('%','_'),model=scan.model;
@@ -99,8 +102,9 @@
     else state.extras=[...state.extras,{id,model,a:Number.isFinite(a)?a:440,b:Number.isFinite(b)?b:335}];
     stopScanning();
     scan.state='success';
-    scan.result=previous&&previous!==model?'积木 '+blockId+' 已从 '+MODELS[previous][0]+' 更换为 '+MODELS[model][0]:MODELS[model][0]+' 已绑定到积木 '+blockId;
-    selected=id;shoot=false;draw();renderScan();window.StudioFeedback?.success(scan.el);
+    const blockName=e.detail.blockName||('积木 '+blockId);
+    scan.result=previous&&previous!==model?blockName+' 从 '+assetNameOf(previous)+' 换成了 '+assetNameOf(model):blockName+' 和 '+assetNameOf(model)+' 配对成功啦！';
+    selected=null;shoot=false;draw();renderScan();window.StudioFeedback?.success(scan.el);
   });
   const palette={rocket:'moon',astronaut:'moon',satellite:'moon',rover:'moon',planet:'moon',car:'sea',sub:'sea',dino:'forest'};
   const MODEL_ART={astronaut:1,satellite:1,rover:1,planet:1,rocket:1,car:1,sub:1,dino:1};
@@ -108,14 +112,30 @@
     if(MODEL_ART[m])return '<img src="branding/models/'+m+'.png" alt="" draggable="false">';
     return svg(320,250,MODELS[m][1](160,223,.85,t),palette[m]||'moon');
   }
+  function assetNameOf(id){
+    if(MODELS[id])return MODELS[id][0];
+    if(stlById[id])return stlById[id].name;
+    const f=files.find(x=>x.id===id||x.url===id); if(f)return f.name||'模型';
+    return String(id);
+  }
+  function assetThumbHTML(id){
+    if(MODELS[id])return thumbnail(id);
+    if(stlById[id])return '<img alt="" src="'+stlById[id].thumb+'" draggable="false">';
+    return '<span class="asset-thumb-fallback">3D</span>';
+  }
   function filteredModels(){
     const term=query.trim().toLowerCase();
     return Object.entries(MODELS).filter(([id,m])=>(category==='全部'||(category==='已收藏'?collected.has(id):m[3]===category))&&(!term||(id+' '+m[0]+' '+m[3]).toLowerCase().includes(term)));
   }
+  function filteredStl(){
+    if(category==='已收藏'||category==='导入文件')return [];
+    const term=query.trim().toLowerCase();
+    return STL_ASSETS.filter(a=>(category==='全部'||a.cat===category)&&(!term||(a.id+' '+a.name+' '+a.cat).toLowerCase().includes(term)));
+  }
   function makeGrid(){
-    const grid=q('models'), entries=filteredModels();
+    const grid=q('models'), entries=filteredModels(), stlList=filteredStl();
     grid.replaceChildren();
-    if(!entries.length){const p=document.createElement('p');p.className='asset-empty';p.textContent='暂时没有匹配的素材';grid.append(p);return}
+    if(!entries.length&&!stlList.length){const p=document.createElement('p');p.className='asset-empty';p.textContent='暂时没有匹配的素材';grid.append(p);return}
     entries.forEach(([id,m])=>{
       const b=document.createElement('button');b.className='asset-card';b.dataset.m=id;b.type='button';
       b.innerHTML='<span class="asset-thumb">'+thumbnail(id)+'</span><span class="asset-name">'+m[0]+'</span>';
@@ -125,6 +145,15 @@
       b.addEventListener('pointerenter',()=>{if(MODEL_ART[id]||matchMedia('(prefers-reduced-motion: reduce)').matches)return;start=0;raf=requestAnimationFrame(animate)});
       b.addEventListener('pointerleave',()=>{cancelAnimationFrame(raf);raf=0;thumb.innerHTML=thumbnail(id)});
       b.addEventListener('click',()=>{cancelAnimationFrame(raf);thumb.innerHTML=thumbnail(id);if(chosen())applyModel(id);else openScan(id)});
+      grid.append(b);
+    });
+    stlList.forEach(a=>{
+      const b=document.createElement('button');b.className='asset-card asset-card-stl';b.dataset.m=a.id;b.type='button';
+      b.innerHTML='<span class="asset-thumb"><img alt="" src="'+a.thumb+'" draggable="false"></span><span class="asset-name"></span>';
+      b.querySelector('.asset-name').textContent=a.name;
+      const badge=document.createElement('i');badge.className='asset-badge asset-badge-stl';badge.textContent='3D';
+      b.querySelector('.asset-name').append(' ',badge);
+      b.addEventListener('click',()=>{if(chosen())applyModel(a.id);else openScan(a.id)});
       grid.append(b);
     });
     updateContext();
@@ -237,7 +266,7 @@
     };
     renderFileList();
   }
-  const MODEL_ENDPOINT=window.SCENEBLOCKS_MODEL_ENDPOINT||'/api/model';
+  const MODEL_ENDPOINT=window.SCENEBLOCKS_MODEL_ENDPOINT||(location.port==='8810'?'http://127.0.0.1:8800/api/model':'/api/model');
   let aiPrompt='',aiStatus='说出或写下你想要的模型，然后点击生成。',generated=null;
   function loadModelViewer(){
     if(customElements.get('model-viewer'))return Promise.resolve();
