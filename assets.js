@@ -15,7 +15,7 @@
   let tab=0, category='全部', query='', assetView='claw', files=[], busy=false;
   const fileUrls=[];
   const collected=new Set();
-  try{for(const id of JSON.parse(localStorage.getItem('sceneblocks-collection')||'[]'))if(MODELS[id])collected.add(id)}catch{}
+  try{for(const id of JSON.parse(localStorage.getItem('sceneblocks-collection')||'[]'))if(stlById[id])collected.add(id)}catch{}
   const context=q('assetContext');
   function setOpen(open){
     drawer.hidden=!open; document.body.classList.toggle('assets-open',open); launcher.classList.toggle('on',open);
@@ -26,26 +26,11 @@
   q('closeAssets').onclick=()=>setOpen(false);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.hidden)setOpen(false)});
   drawer.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.matches('input,textarea'))e.stopPropagation()});
-  function chosen(){return selected==='primary'?state.model:state.extras?.find(o=>o.id===selected)?.model}
-  function currentName(){return chosen()?assetNameOf(chosen()):null}
   function updateContext(){
     if(tab!==1)return;
-    const name=currentName();
-    context.textContent=name?'已选中 '+name+' · 点击素材替换':'点击素材 · 扫描积木完成绑定';
-    content.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===chosen()));
+    context.textContent='点击素材 · 扫描积木完成绑定';
   }
   window.updateAssetContext=updateContext;
-  function applyModel(model){
-    if(selected==='primary'){state.model=model}
-    else if(selected&&state.extras.some(o=>o.id===selected)){state.extras=state.extras.map(o=>o.id===selected?{...o,model}:o)}
-    else {
-      const id='virtual-'+(++extraSerial),n=state.extras.length;
-      const positions=[[420,305],[640,320],[535,390],[350,375],[715,300]];
-      const [a,b]=positions[n%positions.length];
-      state.extras=[...state.extras,{id,model,a,b}]; selected=id;
-    }
-    shoot=false;draw();window.StudioFeedback?.success(q('stage'));
-  }
   // Block pairing over the external camera. Success comes only from the recognizer's
   // `sceneblocks:block-scanned` event ({blockId, a?, b?}); nothing is simulated here.
   const SCAN_TIMEOUT=15000;
@@ -56,7 +41,7 @@
     Object.assign(scan.el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
   }
   function stopScanning(){
-    if(scan?.state!=='scanning')return;
+    if(!['scanning','binding'].includes(scan?.state))return;
     clearTimeout(scan.timer);document.dispatchEvent(new CustomEvent('sceneblocks:block-scan-stop'));
   }
   function renderScan(){
@@ -67,13 +52,15 @@
     el.querySelector('.block-scan-target .asset-thumb').innerHTML=assetThumbHTML(scan.model);
     el.querySelector('.block-scan-target small').textContent=s==='success'?'已配对':'正在配对';
     el.querySelector('.block-scan-target strong').textContent=assetNameOf(scan.model);
-    el.querySelector('.block-scan-status').textContent=s==='success'?scan.result:s==='scanning'?'正在扫描，请把积木放进取景框…':s==='timeout'?'未识别到积木，请调整位置后重新扫描':'把积木放到摄像头前，点击开始扫描';
+    el.querySelector('.block-scan-status').textContent=['success','binding','error'].includes(s)?scan.result:s==='scanning'?'正在扫描，请把积木放进取景框…':s==='timeout'?'未识别到积木，请调整位置后重新扫描':'把积木放到摄像头前，点击开始扫描';
     const start=el.querySelector('[data-act="start"]');
-    start.hidden=s==='success';start.disabled=s==='scanning';
-    start.textContent=s==='scanning'?'扫描中…':s==='timeout'?'重新扫描':'开始扫描';
-    el.querySelector('[data-act="exit"]').textContent=s==='success'?'完成':'退出';
+    start.hidden=s==='success';start.disabled=s==='scanning'||s==='binding';
+    start.textContent=s==='binding'?'加载中…':s==='scanning'?'扫描中…':s==='timeout'||s==='error'?'重新扫描':'开始扫描';
+    const exit=el.querySelector('[data-act="exit"]');exit.textContent=s==='success'?'完成':'退出';exit.disabled=s==='binding';
+    el.querySelectorAll('[data-size]').forEach(b=>{b.disabled=s==='binding'||s==='success'});
   }
   function openScan(model){
+    if(!stlById[model]||scan?.state==='binding')return;
     if(scan){stopScanning();Object.assign(scan,{model,state:'idle'});return renderScan()}
     const el=document.createElement('section');el.id='blockScan';el.className='block-scan';el.setAttribute('aria-label','扫描绑定积木');
     el.innerHTML='<div class="block-scan-camera"><img id="blockScanCamera" src="http://127.0.0.1:8767/preview.mjpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"><p class="block-scan-placeholder"></p><span class="block-scan-frame" aria-hidden="true"></span><div class="block-scan-success"><strong>配对成功</strong></div></div><div class="block-scan-bar"><div class="block-scan-target"><span class="asset-thumb"></span><span><small>正在绑定</small><strong></strong></span></div><p class="block-scan-status" role="status"></p><div class="block-scan-size" role="group" aria-label="模型大小"><span>大小</span><button type="button" data-size="small" aria-pressed="false">小</button><button type="button" data-size="medium" aria-pressed="true" class="on">中</button><button type="button" data-size="large" aria-pressed="false">大</button><button type="button" data-size="xlarge" aria-pressed="false">超大</button></div><div class="block-scan-actions"><button type="button" data-act="start"></button><button type="button" data-act="exit"></button></div></div>';
@@ -81,7 +68,7 @@
     el.querySelector('[data-act="start"]').onclick=()=>{
       scan.state='scanning';clearTimeout(scan.timer);
       scan.timer=setTimeout(()=>{if(scan?.state!=='scanning')return;stopScanning();scan.state='timeout';renderScan();window.StudioFeedback?.error(el)},SCAN_TIMEOUT);
-      document.dispatchEvent(new CustomEvent('sceneblocks:block-scan-start',{detail:{model:scan.model,size:scan.size}}));
+      document.dispatchEvent(new CustomEvent('sceneblocks:block-scan-start',{detail:{model:scan.model,name:assetNameOf(scan.model),size:scan.size}}));
       renderScan();
     };
     el.querySelector('[data-act="exit"]').onclick=closeScan;
@@ -90,12 +77,21 @@
     renderScan();
   }
   function closeScan(){
-    if(!scan)return;stopScanning();
+    if(!scan||scan.state==='binding')return;stopScanning();
     const {el}=scan;scan=null;
     el.remove();removeEventListener('resize',placeScan);scanWatch.disconnect();
   }
+  window.addEventListener('sceneblocks:block-binding',e=>{
+    if(scan?.state!=='scanning'||e.detail.model!==scan.model)return;
+    clearTimeout(scan.timer);scan.state='binding';
+    scan.result='已识别 '+(e.detail.blockName||'积木')+'，正在加载 '+assetNameOf(scan.model)+'…';renderScan();
+  });
+  window.addEventListener('sceneblocks:block-bind-error',e=>{
+    if(scan?.state!=='binding'||e.detail.model!==scan.model)return;
+    stopScanning();scan.state='error';scan.result=e.detail.message;renderScan();window.StudioFeedback?.error(scan.el);
+  });
   window.addEventListener('sceneblocks:block-scanned',e=>{
-    if(scan?.state!=='scanning'||e.detail?.blockId==null)return;
+    if(scan?.state!=='binding'||e.detail?.blockId==null||e.detail.model!==scan.model)return;
     const {blockId,a,b}=e.detail,id='block-'+encodeURIComponent(String(blockId)).replaceAll('%','_'),model=scan.model;
     const previous=state.extras.find(o=>o.id===id)?.model;
     if(previous)state.extras=state.extras.map(o=>o.id===id?{...o,model}:o);
@@ -106,64 +102,41 @@
     scan.result=previous&&previous!==model?blockName+' 从 '+assetNameOf(previous)+' 换成了 '+assetNameOf(model):blockName+' 和 '+assetNameOf(model)+' 配对成功啦！';
     selected=null;shoot=false;draw();renderScan();window.StudioFeedback?.success(scan.el);
   });
-  const palette={rocket:'moon',astronaut:'moon',satellite:'moon',rover:'moon',planet:'moon',car:'sea',sub:'sea',dino:'forest'};
-  const MODEL_ART={astronaut:1,satellite:1,rover:1,planet:1,rocket:1,car:1,sub:1,dino:1};
-  function thumbnail(m,t=0){
-    if(MODEL_ART[m])return '<img src="branding/models/'+m+'.png" alt="" draggable="false">';
-    return svg(320,250,MODELS[m][1](160,223,.85,t),palette[m]||'moon');
-  }
   function assetNameOf(id){
-    if(MODELS[id])return MODELS[id][0];
     if(stlById[id])return stlById[id].name;
     const f=files.find(x=>x.id===id||x.url===id); if(f)return f.name||'模型';
     return String(id);
   }
   function assetThumbHTML(id){
-    if(MODELS[id])return thumbnail(id);
     if(stlById[id])return '<img alt="" src="'+stlById[id].thumb+'" draggable="false">';
     return '<span class="asset-thumb-fallback">3D</span>';
   }
-  function filteredModels(){
-    const term=query.trim().toLowerCase();
-    return Object.entries(MODELS).filter(([id,m])=>(category==='全部'||(category==='已收藏'?collected.has(id):m[3]===category))&&(!term||(id+' '+m[0]+' '+m[3]).toLowerCase().includes(term)));
-  }
   function filteredStl(){
-    if(category==='已收藏'||category==='导入文件')return [];
+    if(category==='导入文件')return [];
     const term=query.trim().toLowerCase();
-    return STL_ASSETS.filter(a=>(category==='全部'||a.cat===category)&&(!term||(a.id+' '+a.name+' '+a.cat).toLowerCase().includes(term)));
+    return STL_ASSETS.filter(a=>(category==='全部'||(category==='已收藏'?collected.has(a.id):a.cat===category))&&(!term||(a.id+' '+a.name+' '+a.cat).toLowerCase().includes(term)));
   }
   function makeGrid(){
-    const grid=q('models'), entries=filteredModels(), stlList=filteredStl();
+    const grid=q('models'), stlList=filteredStl();
     grid.replaceChildren();
-    if(!entries.length&&!stlList.length){const p=document.createElement('p');p.className='asset-empty';p.textContent='暂时没有匹配的素材';grid.append(p);return}
-    entries.forEach(([id,m])=>{
-      const b=document.createElement('button');b.className='asset-card';b.dataset.m=id;b.type='button';
-      b.innerHTML='<span class="asset-thumb">'+thumbnail(id)+'</span><span class="asset-name">'+m[0]+'</span>';
-      const thumb=b.querySelector('.asset-thumb');
-      let raf=0,start=0;
-      function animate(now){if(!b.isConnected||drawer.hidden)return;if(!start)start=now;thumb.innerHTML=thumbnail(id,Math.sin((now-start)/500)*35);raf=requestAnimationFrame(animate)}
-      b.addEventListener('pointerenter',()=>{if(MODEL_ART[id]||matchMedia('(prefers-reduced-motion: reduce)').matches)return;start=0;raf=requestAnimationFrame(animate)});
-      b.addEventListener('pointerleave',()=>{cancelAnimationFrame(raf);raf=0;thumb.innerHTML=thumbnail(id)});
-      b.addEventListener('click',()=>{cancelAnimationFrame(raf);thumb.innerHTML=thumbnail(id);if(chosen())applyModel(id);else openScan(id)});
-      grid.append(b);
-    });
+    if(!stlList.length){const p=document.createElement('p');p.className='asset-empty';p.textContent='暂时没有匹配的素材';grid.append(p);return}
     stlList.forEach(a=>{
       const b=document.createElement('button');b.className='asset-card asset-card-stl';b.dataset.m=a.id;b.type='button';
-      b.innerHTML='<span class="asset-thumb"><img alt="" src="'+a.thumb+'" draggable="false"></span><span class="asset-name"></span>';
+      b.innerHTML='<span class="asset-thumb">'+assetThumbHTML(a.id)+'</span><span class="asset-name"></span>';
       b.querySelector('.asset-name').textContent=a.name;
       const badge=document.createElement('i');badge.className='asset-badge asset-badge-stl';badge.textContent='3D';
       b.querySelector('.asset-name').append(' ',badge);
-      b.addEventListener('click',()=>{if(chosen())applyModel(a.id);else openScan(a.id)});
+      b.addEventListener('click',()=>openScan(a.id));
       grid.append(b);
     });
     updateContext();
   }
   function updateAssetPoolLabel(){
-    const label=q('assetPoolLabel');if(label)label.textContent=Object.keys(MODELS).length+' 个可抽取素材'
+    const label=q('assetPoolLabel');if(label)label.textContent=STL_ASSETS.length+' 个可抽取素材'
   }
   const BANK_SIZE=6, BANK_KEY='sceneblocks-card-bank';
   let bank=Array(BANK_SIZE).fill(null);
-  try{const saved=JSON.parse(localStorage.getItem(BANK_KEY)||'[]');bank=bank.map((_,i)=>MODELS[saved[i]]?saved[i]:null)}catch{}
+  try{const saved=JSON.parse(localStorage.getItem(BANK_KEY)||'[]');bank=bank.map((_,i)=>stlById[saved[i]]?saved[i]:null)}catch{}
   function saveBank(){try{localStorage.setItem(BANK_KEY,JSON.stringify(bank))}catch{}}
   function depositCard(model){
     const i=bank.indexOf(null);if(i<0)return -1;
@@ -177,8 +150,8 @@
     bank.forEach((model,i)=>{
       const card=document.createElement('div');card.className='bank-card'+(model?' filled':'')+(i===fresh?' fresh':'');
       if(!model){card.innerHTML='<span class="bank-card-empty">'+(i+1)+'</span>';slots.append(card);return}
-      card.innerHTML='<button type="button" class="bank-card-use" title="放入场景：'+MODELS[model][0]+'"><span class="asset-thumb">'+thumbnail(model)+'</span><span class="bank-card-name">'+MODELS[model][0]+'</span></button><button type="button" class="bank-card-remove" aria-label="取出 '+MODELS[model][0]+'">×</button>';
-      card.querySelector('.bank-card-use').onclick=()=>{selected=null;applyModel(model)};
+      card.innerHTML='<button type="button" class="bank-card-use" title="放入场景：'+assetNameOf(model)+'"><span class="asset-thumb">'+assetThumbHTML(model)+'</span><span class="bank-card-name">'+assetNameOf(model)+'</span></button><button type="button" class="bank-card-remove" aria-label="取出 '+assetNameOf(model)+'">×</button>';
+      card.querySelector('.bank-card-use').onclick=()=>openScan(model);
       card.querySelector('.bank-card-remove').onclick=()=>{bank[i]=null;saveBank();renderBank()};
       slots.append(card);
     });
@@ -189,9 +162,9 @@
     q('assetReward')?.remove();
     const full=!bank.includes(null);
     const dialog=document.createElement('dialog');dialog.id='assetReward';dialog.className='capsule-dialog asset-reward';
-    dialog.innerHTML='<h2>获得素材！</h2><div class="asset-thumb">'+thumbnail(model)+'</div><h3>'+MODELS[model][0]+'</h3><p>已收藏到我的素材</p><div class="capsule-dialog-actions"><button id="rewardDismiss">继续玩</button><button id="rewardBank"'+(full?' disabled':'')+'>'+(full?'卡片已满':'放进卡片')+'</button><button id="rewardPlace">放入场景</button></div>';
+    dialog.innerHTML='<h2>获得素材！</h2><div class="asset-thumb">'+assetThumbHTML(model)+'</div><h3>'+assetNameOf(model)+'</h3><p>已收藏到我的素材</p><div class="capsule-dialog-actions"><button id="rewardDismiss">继续玩</button><button id="rewardBank"'+(full?' disabled':'')+'>'+(full?'卡片已满':'放进卡片')+'</button><button id="rewardPlace">放入场景</button></div>';
     document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();
-    q('rewardDismiss').onclick=()=>dialog.close();q('rewardPlace').onclick=()=>{dialog.close();selected=null;applyModel(model)};
+    q('rewardDismiss').onclick=()=>dialog.close();q('rewardPlace').onclick=()=>{dialog.close();openScan(model)};
     q('rewardBank').onclick=()=>{dialog.close();depositCard(model)};
     window.StudioFeedback?.success(dialog);
   }
@@ -201,10 +174,9 @@
     host.innerHTML='<div class="asset-claw-console"><capsule-claw id="assetClaw" height="480" grid borderless title="抓取胶囊随机选择素材"></capsule-claw><div class="asset-claw-feedback"><p id="assetPoolLabel" class="asset-note"></p><p id="assetClawStatus" class="asset-note" role="status">抓取胶囊，随机应用当前筛选素材。</p></div>'+bankMarkup+'</div>';
     updateAssetPoolLabel();renderBank();
     q('assetClaw').addEventListener('select',e=>{
-      const entries=Object.entries(MODELS);if(!entries.length)return;
       const seed=[...String(e.detail.id||'')].reduce((n,c)=>n+c.charCodeAt(0),Number(e.detail.slot)||0);
-      const model=entries[seed%entries.length][0];reward(model);
-      q('assetClawStatus').textContent='已获得 '+MODELS[model][0]+'！';
+      const model=STL_ASSETS[seed%STL_ASSETS.length];reward(model.id);
+      q('assetClawStatus').textContent='已获得 '+model.name+'！';
     });
   }
   // Reuse the original Capsule Club 3D machines and their completion events.
@@ -215,11 +187,9 @@
     host.innerHTML=`<div class="asset-claw-console"><${tag} id="assetGame" height="480" grid borderless title="${instruction}"></${tag}><div class="asset-claw-feedback"><p id="assetPoolLabel" class="asset-note"></p><p id="assetGameStatus" class="asset-note" role="status">${instruction}</p></div>${bankMarkup}</div>`;
     updateAssetPoolLabel();renderBank();
     q('assetGame').addEventListener(gacha?'pull':'launch',()=>{
-      const entries=Object.entries(MODELS), status=q('assetGameStatus');
-      if(!entries.length){status.textContent='当前筛选没有素材，请调整搜索或分类。';return}
-      const [id,model]=entries[Math.floor(Math.random()*entries.length)];
-      reward(id);
-      status.textContent='已获得 '+model[0]+'！';
+      const status=q('assetGameStatus'),model=STL_ASSETS[Math.floor(Math.random()*STL_ASSETS.length)];
+      reward(model.id);
+      status.textContent='已获得 '+model.name+'！';
       window.StudioFeedback?.success(status);
     });
   }

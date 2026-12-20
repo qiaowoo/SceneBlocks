@@ -38,8 +38,8 @@
   box-shadow: none;
   background: transparent;
 }
-#dockScenes #sceneLibrary nav { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-#dockScenes #sceneLibrary nav button { width: 100%; height: clamp(58px, calc(var(--dock-height) - 34px), 90px); min-height: 0; aspect-ratio: auto; padding: 4px; border-radius: 11px; }
+#dockScenes #sceneLibrary nav { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; justify-items: center; }
+#dockScenes #sceneLibrary nav button { width: min(100%, clamp(58px, calc(var(--dock-height) - 34px), 90px)); height: auto; min-height: 0; aspect-ratio: 1; padding: 4px; border-radius: 11px; }
 #dockScenes #sceneLibrary .scene-symbol { width: 100%; height: 100%; min-width: 0; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
 #dockScenes #sceneLibrary .scene-art { width: min(94%, 78px); height: min(94%, 78px); max-width: 100%; max-height: 100%; object-fit: contain; }
 #dockScenes #sceneLibrary nav button::after { display: none; }
@@ -93,7 +93,7 @@
 }
 #clearModels:hover, #clearModels:active { transform: none!important; scale: 1; background: transparent; }
 .clear-models-icon {
-  display: block; width: 88%; height: 88%; margin: 6%; overflow: visible; pointer-events: none;
+  display: block; width: 112%; height: 112%; margin: -6%; overflow: visible; pointer-events: none;
   transition: rotate .12s, scale .12s;
 }
 #clearModels:hover .clear-models-icon { rotate: -6deg; }
@@ -112,7 +112,7 @@
 #trackball:hover .trackball-globe { rotate: -6deg; }
 #trackball.is-dragging .trackball-globe { rotate: 0deg; scale: .94; }
 #trackball:disabled .trackball-globe { opacity: .45; filter: grayscale(.6); }
-#cameraSourceCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(100%, 524px); }
+#cameraSourceCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(100%, 392px); }
 .camera-source-card {
   min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 4px;
   border: 2px solid var(--capsule-ink); border-radius: 10px; background: #fff;
@@ -128,8 +128,7 @@
 .camera-source-card[data-source='prop'] .source-preview { background: #d5ebfb; }
 .camera-source-card[data-source='film'] .source-preview { background: #e8dcfa; }
 .source-preview svg { width: 17px; height: 17px; }
-.source-preview img, .source-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.source-preview video { object-fit: cover; }
+.source-preview img, .source-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .source-preview [hidden] { display: none; }
 .source-offline { font-size: 8px; line-height: 1; }
 .source-label { display: grid; place-content: center; min-height: 2.3em; font-size: clamp(10px, .8vw, 12px); line-height: 1.15; overflow-wrap: anywhere; }
@@ -189,8 +188,8 @@
   :root { --dock-height: 172px; --dock-control-size: 43px; }
   #studioDock, body.assets-open #studioDock { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "scenes center" "views views"; grid-template-rows: 58px minmax(0, 1fr); gap: 4px!important; padding: 6px 8px!important; }
   #dockCenter { border-right: 0; padding: 0 0 0 7px; gap: 5px; }
-  #dockScenes #sceneLibrary nav button { height: 46px; }
-  #cameraSourceCards { width: min(100%, 390px); }
+  #dockScenes #sceneLibrary nav button { width: min(100%, 46px); height: auto; }
+  #cameraSourceCards { width: min(100%, 292px); }
   .source-preview { max-height: 42px; }
   .source-label { min-height: 2.3em; }
   #recordTime { top: calc(100% + 1px); font-size: 9px; }
@@ -205,12 +204,13 @@
 #dockViews { gap: 7px; }
 #cameraModelToggle {
   flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; width: 50px; padding: 5px 2px; border: 2px solid var(--capsule-ink); border-radius: 10px;
+  gap: 3px; width: 64px; align-self: stretch; min-height: 0; padding: 6px 4px;
+  border: 2px solid var(--capsule-ink); border-radius: 10px;
   background: #fff; box-shadow: 0 2px 0 var(--capsule-ink); color: var(--capsule-ink);
-  font-size: 9px; line-height: 1.1; font-weight: 800;
+  font-size: 10px; line-height: 1.15; font-weight: 800;
 }
 #cameraModelToggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
 #cameraModelToggle:hover { background: #fff0ba; }
 #cameraModelToggle.on { background: var(--capsule-butter); }
 #blenderLive { display: block; width: 100%; height: 100%; object-fit: cover; background: #020813; }
-@media(max-width:1100px) { #cameraModelToggle { width: 42px; font-size: 8px; } }
+@media(max-width:1100px) { #cameraModelToggle { width: 56px; font-size: 9px; } }

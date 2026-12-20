@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.blend1
+*.blend2
+live/runtime/
+live/blender/recordings/
+live/blender/side_plane.json

@@ -1,0 +1,9 @@
+# SceneBlocks 片场 · Windows 运行所需 Python 包
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-dotenv>=1.0
+oss2>=2.18
+opencv-python>=4.8
+numpy>=1.24
+Pillow>=10
+imageio-ffmpeg>=0.5

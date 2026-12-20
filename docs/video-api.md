@@ -1,10 +1,10 @@
-# AI 视频生成接入
+# AI 视频生成接口
 
-网页的「AI 生成视频」面板将语音识别结果或手动输入的故事描述、视频比例、时长以及当前分镜提交给项目后端。模型供应商尚未选定，当前不会生成模拟的 AI 视频结果。
+片场包含故事描述、浏览器语音输入、画幅和时长选择，以及导出生成请求的入口。网页录制素材回传及 Seedance 视频生成须完整联调，接口代码与前端状态保留在仓库中。
 
-## 前端请求约定
+## 前端请求
 
-在面板的「更多设置」中填写后端 HTTP/HTTPS 地址。网页以 `POST` 和 `Content-Type: application/json` 发送以下结构：
+在生成设置中填写项目后端地址。网页向配置地址发送 JSON POST 请求，包含当前录制会话、故事描述以及画幅与时长，例如：
 
 ```json
 {
@@ -12,30 +12,22 @@
   "prompt": "小火箭缓缓升空",
   "aspect_ratio": "16:9",
   "duration_seconds": 5,
-  "references": [
-    {
-      "index": 1,
-      "scene": "moon",
-      "white_model": false,
-      "camera": {"x": 268, "y": 392},
-      "character": {"x": 547, "y": 231},
-      "image_svg": "<svg>...</svg>"
-    }
-  ]
+  "recording": {
+    "id": "example",
+    "source": "film",
+    "source_label": "俯视",
+    "duration_seconds": 5,
+    "media_url": null
+  }
 }
 ```
 
-后端负责把 SVG 转换为供应商支持的参考图片格式、保管 API 密钥、提交生成任务、轮询任务并返回可访问的视频地址。首次接入可采用同步 HTTP 响应，前端等待上限为 240 秒：
+真实视频生成需要录制素材 URL。服务端负责保管外部 API 密钥，提交并轮询生成任务，返回：
 
 ```json
 {"video_url":"https://example.com/generated.mp4"}
 ```
 
-失败时返回合适的 HTTP 状态码或 `{"error":"错误说明"}`。跨域部署时，后端须允许工作台网页的来源访问。不要在前端存储模型服务的 API 密钥。
+后端 `live/backend/main.py` 提供 `/api/take/start`、`/api/take/stop`、`/api/voice`、`/api/render` 与 `/api/render/{job_id}` 等编排接口。当前画面录制、素材上传与 Seedance 成片尚需完整接入，网页可导出请求 JSON。Tripo 模型接口 `/api/model` 已实现请求和轮询流程，服务密钥在部署环境中配置。
 
-## 开发预览
-
-- 使用 localhost 或 HTTPS 打开 `index.html`；真实摄像头需浏览器授权。
-- 语音输入使用浏览器 SpeechRecognition（中文 zh-CN），支持情况受浏览器和网络影响。
-- 没有后端时，仍可在「更多设置」中使用「导出生成素材」获取相同的 JSON 请求。
-- 现在的虚拟视图沿用 SVG 原型：俯拍显示摆放场景，取景显示模拟的可旋转、可缩放摄影机预览；尚未接入真实三维渲染引擎和积木跟踪数据。
+浏览器语音输入依赖 SpeechRecognition 和本地麦克风授权。

@@ -53,7 +53,7 @@
         </button>`;
   q('sceneRotationControl').insertAdjacentHTML('beforeend', `
         <button type="button" id="clearModels" aria-label="一键清除场上的所有模型" title="一键清除场上的所有模型">
-          <svg class="clear-models-icon" viewBox="0 0 256 256" aria-hidden="true">
+          <svg class="clear-models-icon" viewBox="52 48 180 180" aria-hidden="true">
             <g stroke="#361747" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
               <path d="M66 88h124" fill="none" stroke-width="14"/>
               <path d="M102 88V66c0-8 6-14 14-14h24c8 0 14 6 14 14v22" fill="#d5c5e5"/>
