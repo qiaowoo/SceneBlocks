@@ -1,4 +1,4 @@
-# 咕噜摆摆 GULUBAI / SceneBlocks
+# 咕噜摆摆
 
 让孩子像搭积木一样拍电影。
 

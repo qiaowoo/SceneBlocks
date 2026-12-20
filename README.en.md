@@ -1,8 +1,8 @@
-# GULUBAI / SceneBlocks
+# 咕噜摆摆
 
 Let children make films the way they build with blocks.
 
-GULUBAI is a tabletop film studio that combines physical blocks, filmmaking education and a browser-based creative workspace. Top and side cameras detect AprilTags on blocks and props. OpenCV tracking drives a live Blender scene displayed in the browser.
+咕噜摆摆 is a tabletop film studio that combines physical blocks, filmmaking education and a browser-based creative workspace. Top and side cameras detect AprilTags on blocks and props. OpenCV tracking drives a live Blender scene displayed in the browser.
 
 ## Run on Windows
 
